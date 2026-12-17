@@ -1,0 +1,326 @@
+import { cueAt, type Cue } from '../core/lrc';
+import { settings } from '../core/settings';
+import { h } from './dom';
+
+interface Row {
+  el: HTMLElement;
+  cue: Cue;
+  height: number;
+  dots?: HTMLElement[];
+  shown: boolean;
+}
+
+/** Рядок починає виїжджати трохи раніше, щоб стати на місце рівно вчасно. */
+export const LEAD = 0.15;
+const RESUME_MS = 3500;
+const TAP_SLOP = 9;
+
+type Content = { kind: 'empty' } | { kind: 'synced' } | { kind: 'plain' };
+
+export class LyricsView {
+  readonly el = h('div', { class: 'lyrics' });
+  onSeek: (time: number) => void = () => {};
+  onSwipe: () => void = () => {};
+  /** Дотик повз рядки. */
+  onTap: () => void = () => {};
+  canSeek = true;
+
+  private inner = h('div', { class: 'lyrics-inner' });
+  private rows: Row[] = [];
+  private cues: Cue[] = [];
+  private active = -2;
+  private content: Content = { kind: 'empty' };
+  private free = false;
+  private freeY = 0;
+  private velocity = 0;
+  private inertia = 0;
+  private resumeTimer = 0;
+  private tops: number[] = [];
+  private total = 0;
+  /** Зсув вмісту, за якого поточний рядок стоїть на своєму місці. */
+  private origin = 0;
+  private reduce = matchMedia('(prefers-reduced-motion: reduce)');
+
+  constructor() {
+    this.el.append(this.inner);
+    new ResizeObserver(() => this.measure()).observe(this.el);
+    settings.on((_, key) => {
+      if (key === null || ['align', 'size', 'weight', 'spacing', 'mode'].includes(key)) requestAnimationFrame(() => this.measure());
+      else if (key === 'neighbors' || key === 'blur') this.layout(false);
+    });
+    void document.fonts?.ready.then(() => this.measure());
+    this.bindPointer();
+  }
+
+  get kind(): Content['kind'] {
+    return this.content.kind;
+  }
+
+  clear(): void {
+    this.reset('empty');
+  }
+
+  setPlain(text: string): void {
+    this.reset('plain');
+    const stanzas = text.replace(/\r/g, '').trim().split(/\n\s*\n/);
+    this.inner.append(
+      ...stanzas.map((s) => h('div', { class: 'stanza' }, ...s.split('\n').map((l) => h('p', { class: 'plain' }, l.trim())))),
+    );
+    this.el.scrollTop = 0;
+  }
+
+  setCues(cues: Cue[], position: number): void {
+    this.reset('synced');
+    this.cues = cues;
+    this.rows = cues.map((cue, i) => {
+      if (cue.kind === 'gap') {
+        const dots = [0, 1, 2].map(() => h('i'));
+        return { el: h('div', { class: 'row gap', 'aria-hidden': 'true' }, h('span', { class: 'dots' }, ...dots)), cue, height: 0, dots, shown: false };
+      }
+      return { el: h('p', { class: 'row', 'data-i': i }, h('span', {}, cue.text)), cue, height: 0, shown: false };
+    });
+    this.inner.append(...this.rows.map((r) => r.el));
+    this.active = cueAt(cues, position + LEAD);
+    this.measure();
+    this.update(position);
+  }
+
+  private reset(kind: Content['kind']): void {
+    clearTimeout(this.resumeTimer);
+    cancelAnimationFrame(this.inertia);
+    this.free = false;
+    this.freeY = 0;
+    this.el.classList.remove('free');
+    this.inner.style.transform = '';
+    this.content = { kind };
+    this.el.dataset.kind = kind;
+    this.el.scrollTop = 0;
+    this.rows = [];
+    this.cues = [];
+    this.active = -2;
+    this.inner.replaceChildren();
+  }
+
+  /** Викликається щокадру, поки грає пісня. */
+  update(position: number): void {
+    if (this.content.kind !== 'synced') return;
+    const i = cueAt(this.cues, position + LEAD);
+    if (i !== this.active) {
+      const step = i - this.active;
+      this.active = i;
+      this.layout(true, Math.abs(step) <= 3);
+    }
+    const row = this.rows[i];
+    if (row?.dots) this.paintDots(row, position);
+  }
+
+  private paintDots(row: Row, position: number): void {
+    const { start, end } = row.cue;
+    const span = Math.max(0.1, end - start - 0.5);
+    const p = Math.min(1, Math.max(0, (position - start) / span));
+    row.dots!.forEach((d, n) => d.style.setProperty('--f', Math.min(1, Math.max(0, p * 3 - n)).toFixed(3)));
+    const left = end - position;
+    const wrap = row.dots![0].parentElement!;
+    const leave = Math.min(1, Math.max(0, left / 0.45));
+    const breath = this.calm ? 1 : 1 + 0.045 * Math.sin((position - start) * 2.1);
+    wrap.style.transform = `scale(${(breath * (0.6 + 0.4 * leave)).toFixed(3)})`;
+    wrap.style.opacity = leave.toFixed(2);
+  }
+
+  private get calm(): boolean {
+    return this.reduce.matches || settings.value.calm;
+  }
+
+  /** Перемірює висоту рядків після зміни розміру чи шрифту. */
+  measure(): void {
+    if (this.content.kind !== 'synced' || !this.el.clientHeight) return;
+    for (const r of this.rows) r.height = r.el.offsetHeight;
+    this.layout(false);
+  }
+
+  private layout(animate: boolean, staggered = false): void {
+    if (this.content.kind !== 'synced') return;
+    const { neighbors, blur } = settings.value;
+    const n = this.rows.length;
+    const focus = Math.max(0, this.active);
+    let y = 0;
+    this.tops = [];
+    for (let i = 0; i < n; i++) {
+      const r = this.rows[i];
+      this.tops.push(y);
+      if (r.cue.kind === 'line' || i === this.active) y += r.height;
+    }
+    this.total = y;
+    const view = this.el.clientHeight;
+    const focusRow = this.rows[focus];
+    const anchor = view * 0.42 - (focusRow ? Math.min(focusRow.height, view * 0.6) / 2 : 0);
+    // Поки людина гортає сама, вміст не повинен тікати з-під пальця.
+    if (!this.free) this.origin = (this.tops[focus] ?? 0) - anchor;
+    const moving = animate && !this.calm;
+
+    for (let i = 0; i < n; i++) {
+      const r = this.rows[i];
+      const d = i - focus;
+      const dist = Math.abs(d);
+      const on = i === this.active;
+      const top = this.tops[i] - this.origin;
+      const onScreen = top < view + 80 && top + r.height > -80;
+      const shown = r.cue.kind === 'line' ? this.free || (onScreen && dist <= neighbors) : on;
+      const st = r.el.style;
+      // Невидимі рядки переставляємо без анімації: їх ніхто не бачить.
+      const run = moving && (shown || r.shown);
+      st.transitionProperty = run ? '' : animate && (shown || r.shown) ? 'opacity, color' : 'none';
+      st.transitionDelay = run && staggered ? `${Math.max(0, Math.min(d, 7)) * 28}ms, 0ms, 0ms, 0ms` : '0ms';
+      st.transform = `translate3d(0,${top.toFixed(1)}px,0) scale(${on || this.calm ? 1 : 0.955})`;
+      st.opacity = !shown ? '0' : on ? '1' : this.free ? '0.6' : fadeFor(dist, neighbors, d < 0).toFixed(3);
+      st.filter = on || this.free || !blur || !shown ? 'blur(0px)' : `blur(${(blur * Math.min(0.15, 0.012 + dist * 0.024)).toFixed(4)}em)`;
+      st.visibility = shown || r.shown ? 'visible' : 'hidden';
+      r.el.classList.toggle('on', on);
+      if (on) r.el.setAttribute('aria-current', 'true');
+      else r.el.removeAttribute('aria-current');
+      r.shown = shown;
+    }
+  }
+
+  /** Перехід до сусіднього рядка з клавіатури. */
+  step(dir: 1 | -1): void {
+    for (let i = Math.max(-1, this.active) + dir; i >= 0 && i < this.cues.length; i += dir) {
+      if (this.cues[i].kind === 'line') return this.onSeek(this.cues[i].start);
+    }
+  }
+
+  // ---------- дотики ----------
+
+  private bindPointer(): void {
+    let id = -1;
+    let x0 = 0;
+    let y0 = 0;
+    let base = 0;
+    let lastY = 0;
+    let lastT = 0;
+    let axis: '' | 'x' | 'y' = '';
+    const el = this.el;
+
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || id !== -1) return;
+      id = e.pointerId;
+      x0 = e.clientX;
+      y0 = lastY = e.clientY;
+      lastT = e.timeStamp;
+      axis = '';
+      base = this.freeY;
+      cancelAnimationFrame(this.inertia);
+      this.velocity = 0;
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== id) return;
+      const dx = e.clientX - x0;
+      const dy = e.clientY - y0;
+      if (!axis && Math.hypot(dx, dy) > TAP_SLOP) {
+        axis = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y';
+        if (axis === 'y' && this.content.kind === 'synced') {
+          el.setPointerCapture(id);
+          this.enterFree();
+        }
+      }
+      if (axis === 'y' && this.content.kind === 'synced') {
+        const dt = e.timeStamp - lastT;
+        if (dt > 0) this.velocity = 0.7 * ((e.clientY - lastY) / dt) + 0.3 * this.velocity;
+        lastY = e.clientY;
+        lastT = e.timeStamp;
+        this.moveFree(base + dy);
+      }
+    });
+    const end = (e: PointerEvent) => {
+      if (e.pointerId !== id) return;
+      id = -1;
+      if (e.type === 'pointercancel') {
+        if (this.free) this.scheduleResume();
+        return;
+      }
+      const dx = e.clientX - x0;
+      if (axis === 'x') {
+        if (Math.abs(dx) > 56) this.onSwipe();
+      } else if (axis === 'y') {
+        if (this.free) {
+          if (e.timeStamp - lastT > 80) this.velocity = 0;
+          this.glide();
+        }
+      } else this.tap(e);
+    };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    el.addEventListener(
+      'wheel',
+      (e) => {
+        if (this.content.kind !== 'synced' || e.ctrlKey) return;
+        e.preventDefault();
+        this.enterFree();
+        this.moveFree(this.freeY - e.deltaY * (e.deltaMode === 1 ? 30 : 1));
+        this.scheduleResume();
+      },
+      { passive: false },
+    );
+  }
+
+  private tap(e: PointerEvent): void {
+    const row = (e.target as Element).closest?.('.row:not(.gap)') as HTMLElement | null;
+    const i = row ? Number(row.dataset.i) : -1;
+    if (i >= 0 && this.canSeek && this.rows[i]?.shown) {
+      this.leaveFree();
+      this.onSeek(this.cues[i].start);
+    } else this.onTap();
+  }
+
+  private enterFree(): void {
+    clearTimeout(this.resumeTimer);
+    if (this.free) return;
+    this.free = true;
+    this.el.classList.add('free');
+    this.inner.style.transition = 'none';
+    this.layout(false);
+  }
+
+  private moveFree(y: number): void {
+    const view = this.el.clientHeight;
+    const max = this.origin + view * 0.42;
+    const min = this.origin - this.total + view * 0.42;
+    this.freeY = Math.max(min, Math.min(max, y));
+    this.inner.style.transform = `translate3d(0,${this.freeY.toFixed(1)}px,0)`;
+  }
+
+  private glide(): void {
+    let last = performance.now();
+    const run = (now: number) => {
+      const dt = Math.min(40, now - last);
+      last = now;
+      this.velocity *= Math.exp(-dt / 325);
+      this.moveFree(this.freeY + this.velocity * dt);
+      if (Math.abs(this.velocity) > 0.02) this.inertia = requestAnimationFrame(run);
+      else this.scheduleResume();
+    };
+    this.inertia = requestAnimationFrame(run);
+  }
+
+  private scheduleResume(): void {
+    clearTimeout(this.resumeTimer);
+    this.resumeTimer = window.setTimeout(() => this.leaveFree(), RESUME_MS);
+  }
+
+  private leaveFree(): void {
+    clearTimeout(this.resumeTimer);
+    cancelAnimationFrame(this.inertia);
+    if (!this.free) return;
+    this.free = false;
+    this.freeY = 0;
+    this.el.classList.remove('free');
+    this.inner.style.transition = this.calm ? 'none' : '';
+    this.inner.style.transform = 'translate3d(0,0,0)';
+    this.layout(true);
+  }
+}
+
+function fadeFor(dist: number, neighbors: number, past: boolean): number {
+  const k = Math.max(0, 1 - (dist - 1) / Math.max(1, neighbors));
+  return (past ? 0.34 : 0.46) * (0.3 + 0.7 * k);
+}
