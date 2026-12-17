@@ -126,10 +126,13 @@ export const action = (label: string, onclick: () => void, cls = '') =>
 
 let host: HTMLElement | null = null;
 export function toast(text: string, ms = 4200): void {
-  host ??= h('div', { class: 'toasts', role: 'status' });
-  // Панелі живуть у верхньому шарі, тому підказка має бути всередині відкритої панелі.
+  host ??= h('div', { class: 'toasts', role: 'status', popover: 'manual' });
+  // Усе поза відкритою панеллю не реагує на дотики, тому підказка живе в ній,
+  // а popover виносить її над панель, щоб не закривала кнопки.
   const top = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].at(-1) ?? document.body;
   top.append(host);
+  host.classList.toggle('low', top.classList.contains('full'));
+  if (!host.matches(':popover-open')) host.showPopover();
   const el = h('div', { class: 'toast' }, text);
   host.replaceChildren(el);
   setTimeout(() => {

@@ -29,5 +29,8 @@ function precache(): Plugin {
 export default defineConfig({
   base: '/lyrics/',
   plugins: [precache()],
-  build: { target: ['es2022', 'safari17.4', 'chrome116'], sourcemap: false },
+  build: { target: ['es2022', 'safari17.4', 'chrome116'], sourcemap: false,
+    // Читання тегів — одним файлом: менше запитів під час встановлення офлайн-копії.
+    rollupOptions: { output: { manualChunks: (id) => (id.includes('node_modules') ? 'tags' : /^\0/.test(id) ? 'base' : undefined) } },
+  },
 });

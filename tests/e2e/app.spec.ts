@@ -285,6 +285,18 @@ test.describe('інші джерела', () => {
     expect(times[2][0]).toBeGreaterThan(times[1][0]);
   });
 
+  test('незбережений текст не губиться від випадкового закриття', async ({ page }) => {
+    await open(page, { signedIn: false });
+    await page.getByText('Мої тексти').click();
+    await btn(page, 'Додати текст').click();
+    await page.getByLabel('Слова').fill('довго набирав');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.toast')).toContainText('Не збережено');
+    await expect(page.getByLabel('Слова')).toHaveValue('довго набирав');
+    await page.getByRole('dialog', { name: 'Додати свій текст' }).getByRole('button', { name: 'Закрити' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
   test('копія текстів і відновлення', async ({ page }) => {
     await open(page, { signedIn: false });
     await page.getByText('Мої тексти').click();

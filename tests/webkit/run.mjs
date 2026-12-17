@@ -180,7 +180,10 @@ try {
   await test('service worker і офлайн зі збереженим текстом', async () => {
     await start({ mode: 'text' });
     await until('рядок', on);
-    await until('service worker', () => js("return navigator.serviceWorker.controller!==null||(navigator.serviceWorker.ready.then(()=>{}),false)"), 12000);
+    await js("navigator.serviceWorker.getRegistrations().then(r=>window.__sw=r.map(x=>[x.scope,x.installing?.state,x.waiting?.state,x.active?.state]).concat([[document.readyState]]))");
+    await sleep(500);
+    console.log('  SW:', JSON.stringify(await js('return window.__sw')));
+    await until('service worker', () => js("return navigator.serviceWorker.controller!==null||(navigator.serviceWorker.ready.then(()=>{}),false)"), 25000);
     await js("const q=indexedDB.open('spivnyk');q.onsuccess=()=>{const s=q.result.transaction('own','readwrite').objectStore('own');s.put({key:'h|oflain',title:'Офлайн',artist:'Х',album:'',duration:0,source:'own',synced:'[00:00.00]Працює без мережі',plain:'',instrumental:false,savedAt:1})}");
     await sleep(500);
     server.closeAllConnections();

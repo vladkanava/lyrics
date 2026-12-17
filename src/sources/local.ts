@@ -5,7 +5,8 @@ import { BaseSource } from './base';
 interface Entry {
   file: File;
   track: Track;
-  tagged: boolean;
+  /** Читання тегів, розпочате один раз; чекати на нього може кілька місць. */
+  tags?: Promise<void>;
 }
 
 const AUDIO = /\.(mp3|m4a|m4b|aac|flac|wav|ogg|oga|opus|aif|aiff|caf|weba|webm|mp4)$/i;
@@ -55,7 +56,6 @@ export class LocalSource extends BaseSource {
       const guess = parseFileName(file.name);
       this.queue.push({
         file,
-        tagged: false,
         track: {
           id: `local:${nextId++}`, title: guess.title, artists: guess.artist ? [guess.artist] : [], album: '', duration: 0,
           cover: null, kind: 'song', embedded: await texts.get(stem(file.name))?.text(),
@@ -63,7 +63,7 @@ export class LocalSource extends BaseSource {
       });
     }
     if (play) await this.open(start);
-    else for (const e of this.queue.slice(start)) if (!e.tagged) await this.readTags(e);
+    else for (const e of this.queue.slice(start)) await this.tagsOf(e);
     return audio.length;
   }
 
@@ -77,7 +77,7 @@ export class LocalSource extends BaseSource {
     this.audio.src = this.url;
     // play() викликаємо одразу, поки діє дозвіл від дотику.
     const started = autoplay ? this.audio.play().catch(() => {}) : Promise.resolve();
-    if (!entry.tagged) await this.readTags(entry);
+    await this.tagsOf(entry);
     if (!entry.track.duration) await this.waitDuration(entry);
     if (this.index !== index) return;
     this.track = entry.track;
@@ -91,7 +91,7 @@ export class LocalSource extends BaseSource {
   async peekNext(): Promise<Track | null> {
     const e = this.queue[this.index + 1];
     if (!e) return null;
-    if (!e.tagged) await this.readTags(e);
+    await this.tagsOf(e);
     return e.track;
   }
 
@@ -115,8 +115,11 @@ export class LocalSource extends BaseSource {
     });
   }
 
+  private tagsOf(entry: Entry): Promise<void> {
+    return (entry.tags ??= this.readTags(entry));
+  }
+
   private async readTags(entry: Entry): Promise<void> {
-    entry.tagged = true;
     try {
       const { parseBlob, selectCover } = await import('music-metadata');
       const meta = await parseBlob(entry.file, { duration: false });

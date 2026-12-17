@@ -8,12 +8,36 @@ const root = new URL('./', self.location.href);
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches
-      .open(SHELL)
-      .then((c) => c.addAll(FILES.map((f) => new Request(new URL(f, root), { cache: 'reload' }))))
-      .then(() => self.skipWaiting()),
+    (async () => {
+      const shell = await caches.open(SHELL);
+      const queue = [...FILES];
+      const worker = async () => {
+        for (let f = queue.shift(); f; f = queue.shift()) await save(shell, new URL(f, root));
+      };
+      await Promise.all([worker(), worker(), worker(), worker()]);
+      await self.skipWaiting();
+    })(),
   );
 });
+
+/** WebKit інколи губить запит, якщо сторінку саме перезавантажили: не чекаємо вічно, а пробуємо знову. */
+async function save(shell, url) {
+  for (let attempt = 1; ; attempt++) {
+    const ctl = new AbortController();
+    let timer;
+    try {
+      const lost = new Promise((_, no) => (timer = setTimeout(() => (ctl.abort(), no(new Error('timeout'))), attempt * 5000)));
+      const res = await Promise.race([fetch(url, { cache: 'reload', signal: ctl.signal }), lost]);
+      if (!res.ok) throw new Error(`${res.status} ${url}`);
+      await Promise.race([shell.put(url, res), lost]);
+      return;
+    } catch (e) {
+      if (attempt >= 4) throw e;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
