@@ -48,7 +48,7 @@ async function page(request) {
 }
 
 async function asset(request) {
-  return (await caches.match(request, { ignoreSearch: true })) ?? fetch(request);
+  return (await caches.match(request, { ignoreSearch: true, ignoreVary: true })) ?? fetch(request);
 }
 
 async function cover(request) {

@@ -6,7 +6,7 @@ export default defineConfig({
   timeout: 40_000,
   workers: 2,
   retries: process.env.CI ? 1 : 0,
-  use: { baseURL: 'http://127.0.0.1:4173/lyrics/', locale: 'uk-UA' },
+  use: { serviceWorkers: 'block', baseURL: 'http://127.0.0.1:4173/lyrics/', locale: 'uk-UA' },
   webServer: { command: 'npm run build && npx vite preview --host 127.0.0.1 --port 4173 --strictPort', url: 'http://127.0.0.1:4173/lyrics/', reuseExistingServer: !process.env.CI, timeout: 120_000 },
   projects: [
     { name: 'chromium-desktop', use: { browserName: 'chromium', viewport: { width: 1920, height: 1080 } } },

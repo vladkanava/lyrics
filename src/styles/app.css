@@ -49,11 +49,11 @@ button { background: none; border: 0; padding: 0; cursor: pointer; touch-action:
 }
 .home-head { display: flex; align-items: center; justify-content: space-between; margin-top: auto; }
 .home h1 { font-size: 44px; line-height: 1.05; font-weight: 800; letter-spacing: -0.025em; }
-.home-lead { font-size: 19px; color: var(--ink-2); margin: 8px 0 28px; max-width: 22em; text-wrap: balance; }
+.home-lead { font-size: 19px; color: var(--ink-2); margin: 8px 0 28px; max-width: 24em; text-wrap: pretty; }
 .cards { display: grid; gap: 10px; }
 .card {
   display: flex; align-items: center; gap: 16px; width: 100%; text-align: start; padding: 16px 16px 16px 18px; min-height: 76px;
-  border-radius: 24px; background: var(--glass); box-shadow: var(--rim); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+  border-radius: 24px; background: var(--glass); box-shadow: var(--rim); backdrop-filter: var(--glass-blur);
   transition: transform 0.4s var(--spring), background 0.2s;
 }
 .card:active { transform: scale(0.98); }
@@ -94,7 +94,7 @@ input[type='range']::-moz-range-track { height: 6px; border-radius: 3px; backgro
   display: flex; pointer-events: none;
 }
 .tools-gap { flex: 1; }
-.tools .icon-btn { pointer-events: auto; background: var(--glass); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); box-shadow: var(--rim); margin-left: 8px; }
+.tools .icon-btn { pointer-events: auto; background: var(--glass); backdrop-filter: var(--glass-blur); box-shadow: var(--rim); margin-left: 8px; }
 .tools .icon-btn:first-child { margin-left: 0; }
 
 /* Ховаємо керування, коли людина просто слухає. */
@@ -110,7 +110,7 @@ input[type='range']::-moz-range-track { height: 6px; border-radius: 3px; backgro
 [data-mode='text'] .cover, [data-mode='text'] .meta, [data-mode='text'] .transport { z-index: 2; }
 [data-mode='text'].player::after {
   content: ''; grid-area: 2 / 1 / 3 / 3; z-index: 1; margin: 0 calc(var(--sr) + 12px) calc(var(--sb) * 0.6 + 12px) calc(var(--sl) + 12px); border-radius: 30px;
-  background: var(--glass); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); box-shadow: var(--rim), 0 12px 40px rgb(0 0 0 / 0.22);
+  background: var(--glass); backdrop-filter: var(--glass-blur); box-shadow: var(--rim), 0 12px 40px rgb(0 0 0 / 0.22);
   transition: opacity 0.45s var(--ease), transform 0.6s var(--spring); pointer-events: none;
 }
 [data-mode='text'] .cover { grid-area: 2 / 1; width: 56px; align-self: start; border-radius: 11px; margin: 14px 0 0 calc(var(--sl) + 28px); box-shadow: none; }
@@ -136,7 +136,7 @@ input[type='range']::-moz-range-track { height: 6px; border-radius: 3px; backgro
     --fs: calc(clamp(25px, 2.6vh + 2vw, 112px) * var(--text-size));
     grid-template: 1fr auto auto auto 1fr / calc(var(--sl) + var(--pad)) max(var(--side), 250px) 1fr;
   }
-  [data-mode='cover'] .cover { grid-area: 2 / 2; width: var(--side); min-width: 130px; margin: 0; justify-self: center; border-radius: clamp(14px, 1.4vw, 26px); }
+  [data-mode='cover'] .cover { grid-area: 2 / 2; width: var(--side); min-width: 130px; margin: 0; justify-self: start; border-radius: clamp(14px, 1.4vw, 26px); }
   [data-mode='cover'] .meta { grid-area: 3 / 2; padding: clamp(12px, 2.4vh, 28px) 0 0; align-self: start; }
   [data-mode='cover'] .title { font-size: clamp(20px, 1.15vw + 1vh, 38px); }
   [data-mode='cover'] .artist { font-size: clamp(16px, 0.7vw + 0.7vh, 25px); }
@@ -147,7 +147,7 @@ input[type='range']::-moz-range-track { height: 6px; border-radius: 3px; backgro
 /* Невисокий горизонтальний телефон. */
 @media (min-aspect-ratio: 1/1) and (max-height: 500px) {
   .player { --pad: 34px; }
-  [data-mode='cover'].player { --side: min(32vw, 100vh - 206px); }
+  [data-mode='cover'].player { --side: min(32vw, 100vh - 206px); grid-template-columns: calc(var(--sl) + 74px) max(var(--side), 236px) 1fr; }
   [data-mode='cover'] .title { font-size: 18px; -webkit-line-clamp: 1; }
   [data-mode='cover'] .artist { font-size: 15px; }
   [data-mode='cover'] .album { font-size: 13px; }
@@ -226,7 +226,7 @@ input[type='range']::-moz-range-track { height: 6px; border-radius: 3px; backgro
 .sheet {
   position: fixed; inset: auto 8px calc(var(--sb) * 0.5 + 8px) 8px; width: auto; max-width: none; margin: 0 auto; height: auto; max-height: min(68dvh, 660px); padding: 0; border: 0; color: inherit;
   border-radius: 36px; overflow: hidden; flex-direction: column;
-  background: rgb(38 40 44 / 0.58); backdrop-filter: blur(44px) saturate(1.8); -webkit-backdrop-filter: blur(44px) saturate(1.8);
+  background: rgb(38 40 44 / 0.58); backdrop-filter: blur(44px) saturate(1.8);
   box-shadow: var(--rim), 0 24px 80px rgb(0 0 0 / 0.42);
   transition: transform 0.55s var(--spring), opacity 0.2s var(--ease);
 }
@@ -331,7 +331,7 @@ details > * + * { margin-top: 10px; }
 }
 
 .toasts { position: fixed; z-index: 20; top: calc(var(--st) + 14px); left: 0; right: 0; display: grid; justify-items: center; pointer-events: none; padding: 0 16px; }
-.toast { pointer-events: auto; display: flex; align-items: center; gap: 12px; max-width: 460px; padding: 12px 20px; border-radius: 24px; font-size: 16px; background: rgb(30 32 36 / 0.82); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); box-shadow: var(--rim), 0 10px 40px rgb(0 0 0 / 0.35); transition: opacity 0.28s, transform 0.5s var(--spring); }
+.toast { pointer-events: auto; display: flex; align-items: center; gap: 12px; max-width: 460px; padding: 12px 20px; border-radius: 24px; font-size: 16px; background: rgb(30 32 36 / 0.82); backdrop-filter: var(--glass-blur); box-shadow: var(--rim), 0 10px 40px rgb(0 0 0 / 0.35); transition: opacity 0.28s, transform 0.5s var(--spring); }
 .toast.gone { opacity: 0; transform: translateY(-14px); }
 @starting-style { .toast { opacity: 0; transform: translateY(-24px); } }
 
@@ -346,10 +346,10 @@ details > * + * { margin-top: 10px; }
 /* ---------- доступність ---------- */
 
 .solid { --glass: rgb(36 38 42); --glass-blur: none; }
-.solid .sheet { background: rgb(36 38 42); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.solid .sheet { background: rgb(36 38 42); backdrop-filter: none; }
 @media (prefers-reduced-transparency: reduce) {
   :root { --glass: rgb(36 38 42); --glass-blur: none; }
-  .sheet, .sheet.full, .toast { background: rgb(36 38 42); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .sheet, .sheet.full, .toast { background: rgb(36 38 42); backdrop-filter: none; }
 }
 @media (prefers-contrast: more) { :root { --ink-2: rgb(255 255 255 / 0.9); --ink-3: rgb(255 255 255 / 0.8); } }
 @media (prefers-reduced-motion: reduce) {

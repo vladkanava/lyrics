@@ -215,10 +215,10 @@ async function loadCover(url: string): Promise<ImageData> {
 
 /** Для пісень без обкладинки: теплі плями, сталі для кожної назви. */
 const PALETTES = [
-  ['#1d2b2a', '#c8553d', '#e0a458', '#2f6f6b', '#5b2333'],
-  ['#172a3a', '#d98e4a', '#508991', '#a23e48', '#e6c79c'],
-  ['#232a1c', '#b6a251', '#54724b', '#d1603d', '#243f4a'],
-  ['#2a1a22', '#d4724e', '#7a3b52', '#e7b987', '#35556b'],
+  ['#0b3a4a', '#ff6a45', '#0f8f9c', '#ffb14a', '#123f7a'],
+  ['#3a1038', '#ff5a5f', '#8a1f5c', '#ffa23f', '#2b2a6b'],
+  ['#0c3b2f', '#15a37f', '#d7c13c', '#0a6b7d', '#e8663a'],
+  ['#14224f', '#3d6bdc', '#f0567a', '#1f9ab5', '#57237a'],
 ];
 
 export function seedOf(text: string): number {
