@@ -13,12 +13,12 @@ import { formatTime, h, icon, iconButton, isIos, isStandalone, pickFiles, setIco
 import { LyricsView } from './ui/lyrics';
 import { toast } from './ui/panels';
 import * as dialogs from './ui/dialogs';
+import { FONTS, loadOwnFont } from './ui/font';
+import { openSettings } from './ui/settings-panel';
 import { openSyncEditor } from './ui/sync-editor';
 
 type View =
   | 'loading' | 'synced' | 'plain' | 'none' | 'instrumental' | 'offline' | 'ad' | 'episode';
-
-const IDLE_MS = 3600;
 
 export class App {
   readonly spotify = new SpotifySource();
@@ -56,6 +56,7 @@ export class App {
   private total = h('time', {}, '0:00');
   private buttons = h('div', { class: 'buttons' }, this.btnPrev, this.btnPlay, this.btnNext);
   private scrub = h('div', { class: 'scrub' }, this.bar, h('div', { class: 'times' }, this.now, this.total));
+  private transport = h('div', { class: 'transport' }, this.buttons, this.scrub);
   private btnMode = iconButton('layout', 'Розташування', () => this.toggleMode());
   private btnFull = iconButton('expand', 'На весь екран', () => void this.toggleFullscreen());
   private btnQueue = iconButton('queue', 'Черга', () => dialogs.openQueue(this));
@@ -74,7 +75,7 @@ export class App {
         iconButton('lines', 'Текст пісні', () => dialogs.openSongText(this)),
         this.btnMode,
         this.btnFull,
-        iconButton('settings', 'Налаштування', () => dialogs.openSettings(this)),
+        iconButton('settings', 'Налаштування', () => openSettings(this)),
       ),
     );
     this.btnFull.hidden = !document.fullscreenEnabled;
@@ -82,7 +83,7 @@ export class App {
     this.player.append(
       this.cover,
       meta,
-      h('div', { class: 'transport' }, this.buttons, this.scrub),
+      this.transport,
       h('div', { class: 'stage' }, this.lyrics.el, this.message),
       tools,
     );
@@ -94,7 +95,11 @@ export class App {
     this.local.onError = toast;
 
     this.lyrics.onSeek = (t) => this.seekToLine(t);
-    this.lyrics.onSwipe = () => this.toggleMode();
+    this.lyrics.onSwipe = (dir) => {
+      const what = settings.value.swipe;
+      if (what === 'mode') this.toggleMode();
+      else if (what === 'skip' && this.active?.caps().skip) void (dir > 0 ? this.active.next() : this.active.previous());
+    };
     this.lyrics.onTap = () => this.toggleControls();
 
     this.bar.addEventListener('input', () => {
@@ -110,8 +115,14 @@ export class App {
     });
 
     settings.on((_, key) => {
+      if (key?.startsWith('bg')) return;
       if (key === null || key === 'mode') this.applyMode();
       this.applyStyle();
+      this.paintCaps();
+      this.lastSecond = -1;
+      this.paint();
+      this.armIdle();
+      if (key === 'awake') void this.keepAwake();
     });
     this.applyMode();
     this.applyStyle();
@@ -234,11 +245,13 @@ export class App {
     // Без звуку й без часу рядків кнопці «Грати» нема чого робити.
     const idle = this.active === this.manual && (this.view === 'plain' || this.view === 'none');
     if (idle) c.control = c.seek = false;
+    const show = settings.value;
     this.btnPlay.hidden = !c.control;
     this.btnPrev.hidden = this.btnNext.hidden = !c.skip;
-    this.buttons.hidden = !c.control && !c.skip;
+    this.buttons.hidden = !show.showButtons || (!c.control && !c.skip);
     this.bar.disabled = !c.seek;
-    this.scrub.hidden = idle || !this.active?.state().duration;
+    this.scrub.hidden = !show.showProgress || idle || !this.active?.state().duration;
+    this.transport.classList.toggle('empty', this.buttons.hidden && this.scrub.hidden);
     this.lyrics.canSeek = c.seek;
     this.btnQueue.hidden = this.active !== this.local;
   }
@@ -282,7 +295,7 @@ export class App {
     if (sec !== this.lastSecond && !this.scrubbing) {
       this.lastSecond = sec;
       this.now.textContent = formatTime(s.position);
-      this.total.textContent = formatTime(s.duration);
+      this.total.textContent = settings.value.timeLeft ? `−${formatTime(Math.max(0, s.duration - s.position))}` : formatTime(s.duration);
       const k = s.duration ? Math.min(1, s.position / s.duration) : 0;
       this.bar.value = String(Math.round(k * 1000));
       this.bar.setAttribute('aria-valuetext', formatTime(s.position));
@@ -474,12 +487,41 @@ export class App {
   private applyStyle(): void {
     const s = settings.value;
     const st = document.documentElement.style;
-    st.setProperty('--text-size', String(s.size));
-    st.setProperty('--text-weight', String(s.weight));
-    st.setProperty('--text-gap', String(s.spacing));
-    document.documentElement.dataset.align = s.align;
-    document.documentElement.classList.toggle('calm', s.calm);
-    document.documentElement.classList.toggle('solid', s.solid);
+    const vars: Record<string, string | number> = {
+      'text-size': s.size, 'text-weight': s.weight, 'text-gap': s.spacing, 'line-height': s.lineHeight, tracking: `${s.tracking}em`,
+      'text-font': FONTS[s.font], 'text-case': s.caps ? 'uppercase' : 'none', 'text-width': s.textWidth, margins: s.margins,
+      lyric: s.color === 'white' ? '#fff' : s.color === 'own' ? s.colorOwn : 'var(--accent)',
+      glow: `${Math.round(s.glow * 16)}%`, shadow: s.shadow, move: s.motion,
+      'cover-size': s.coverSize, 'meta-size': s.metaSize, ui: s.buttons, 'glass-k': s.glass,
+    };
+    for (const [k, v] of Object.entries(vars)) st.setProperty(`--${k}`, String(v));
+    const d = document.documentElement;
+    d.dataset.align = s.align;
+    d.classList.toggle('calm', s.calm);
+    d.classList.toggle('solid', s.solid);
+    const p = this.player.dataset;
+    p.side = s.side;
+    p.shape = s.shape;
+    p.meta = s.metaAlign;
+    const has = this.player.classList;
+    has.toggle('stack', s.stack);
+    has.toggle('no-cover', !s.showCover);
+    has.toggle('no-meta', !s.showMeta);
+    has.toggle('no-album', !s.showAlbum);
+    has.toggle('no-buttons', !s.showButtons);
+    has.toggle('no-progress', !s.showProgress);
+    has.toggle('no-dots', !s.dots);
+    if (s.font === 'own') void loadOwnFont();
+  }
+
+  /** Панель налаштувань закрила низ екрана: текст переїжджає вище, щоб зміни було видно. */
+  previewAbove(panelTop: number | null): void {
+    const r = this.lyrics.el.getBoundingClientRect();
+    this.lyrics.setCut(panelTop === null || this.atHome ? 0 : Math.max(0, Math.min(r.height - 120, r.bottom - panelTop)));
+  }
+
+  get isHome(): boolean {
+    return this.atHome;
   }
 
   async toggleFullscreen(): Promise<void> {
@@ -492,7 +534,7 @@ export class App {
   }
 
   private async keepAwake(): Promise<void> {
-    const want = !this.atHome && document.visibilityState === 'visible' && Boolean(this.active?.state().playing);
+    const want = settings.value.awake && !this.atHome && document.visibilityState === 'visible' && Boolean(this.active?.state().playing);
     if (!want) {
       const old = this.wakeLock;
       this.wakeLock = null;
@@ -553,7 +595,7 @@ export class App {
     const localTrack = this.local.track;
     this.home.replaceChildren(
       h('header', { class: 'home-head' }, h('h1', {}, 'Співник'),
-        iconButton('settings', 'Налаштування', () => dialogs.openSettings(this))),
+        iconButton('settings', 'Налаштування', () => openSettings(this))),
       h('p', { class: 'home-lead' }, 'Слова пісні на весь екран, рядок за рядком.'),
       h('div', { class: 'cards' },
         PREVIEW
@@ -573,7 +615,7 @@ export class App {
     );
   }
 
-  private openDemo(): void {
+  openDemo(): void {
     void import('./core/demo').then(({ demoTrack }) => this.openManual(demoTrack));
   }
 
@@ -629,10 +671,12 @@ export class App {
       this.root.classList.remove('idle');
       return;
     }
+    const wait = settings.value.hideAfter * 1000;
+    if (!wait) return;
     this.idleTimer = window.setTimeout(() => {
       if (document.querySelector('dialog[open]') || this.scrubbing) return this.armIdle();
       this.root.classList.add('idle');
-    }, IDLE_MS);
+    }, wait);
   }
 
   private bindKeys(): void {

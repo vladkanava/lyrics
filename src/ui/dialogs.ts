@@ -3,71 +3,12 @@ import { db } from '../core/db';
 import { recordFromChoice, searchLrclib, searchPlan, type LrclibItem } from '../core/lrclib';
 import { isLrc, lrcMeta, parseLrc } from '../core/lrc';
 import { parseFileName, searchableText, songKey } from '../core/names';
-import { PREVIEW, settings, type Align, type Mode } from '../core/settings';
+
 import { getClientId, handleReturn, isSignedIn, looksLikeClientId, redirectUri, setClientId, signIn, signOut } from '../sources/spotify-auth';
 import type { LyricsRecord, Track } from '../types';
 import { formatTime, h, icon, iconButton, pickFiles, saveFile } from './dom';
-import { action, confirmInline, group, note, Panel, segments, slider, toast, toggle } from './panels';
+import { action, confirmInline, group, note, Panel, toast } from './panels';
 import { openSyncEditor } from './sync-editor';
-
-const percent = (v: number) => `${Math.round(v * 100)} %`;
-
-// ---------- налаштування ----------
-
-export function openSettings(app: App): void {
-  const p = new Panel('Налаштування');
-  const build = () => {
-    const s = settings.value;
-    const set = settings.set.bind(settings);
-    const own = h('b', {}, '…');
-    const cached = h('b', {}, '…');
-    void db.count('own').then((n) => (own.textContent = String(n)), () => {});
-    void db.count('cache').then((n) => (cached.textContent = String(n)), () => {});
-    p.body.replaceChildren(
-      group('Розташування',
-        segments<Mode>('Режим', [['cover', 'Обкладинка + текст'], ['text', 'Лише текст']], s.mode, (v) => set('mode', v)),
-      ),
-      group('Текст',
-        segments<Align>('Вирівнювання', [['left', 'Ліворуч'], ['center', 'По центру'], ['right', 'Праворуч']], s.align, (v) => set('align', v)),
-        slider('Розмір', { min: 0.6, max: 1.8, step: 0.05, value: s.size, format: percent, input: (v) => set('size', v) }),
-        slider('Жирність', { min: 400, max: 900, step: 100, value: s.weight, format: String, input: (v) => set('weight', v) }),
-        slider('Міжрядковий інтервал', { min: 0.4, max: 2.2, step: 0.1, value: s.spacing, format: percent, input: (v) => set('spacing', v) }),
-        slider('Сусідніх рядків видно', { min: 0, max: 10, step: 1, value: s.neighbors, format: String, input: (v) => set('neighbors', v) }),
-        slider('Розмиття сусідніх рядків', { min: 0, max: 2, step: 0.1, value: s.blur, format: percent, input: (v) => set('blur', v) }),
-      ),
-      group('Тло',
-        slider('Швидкість', { min: 0, max: 3, step: 0.1, value: s.bgSpeed, format: (v) => (v ? percent(v) : 'Стоїть'), input: (v) => set('bgSpeed', v) }),
-        slider('Розмиття', { min: 0, max: 1, step: 0.05, value: s.bgBlur, format: percent, input: (v) => set('bgBlur', v) }),
-        slider('Яскравість', { min: 0.15, max: 1, step: 0.05, value: s.bgBrightness, format: percent, input: (v) => set('bgBrightness', v) }),
-      ),
-      group('Звук і рух',
-        slider('Затримка звуку', { min: 0, max: 1000, step: 20, value: s.latency, format: (v) => `${v} мс`, input: (v) => set('latency', v) }),
-        toggle('Менше руху', s.calm, (v) => set('calm', v)),
-        toggle('Непрозорі панелі', s.solid, (v) => set('solid', v)),
-      ),
-      note('Затримка звуку потрібна для бездротових навушників і телевізора: якщо рядки випереджають спів в усіх піснях, збільш її.'),
-      PREVIEW ? '' : group('Spotify',
-        h('button', { type: 'button', class: 'field nav', onclick: () => { p.close(); openSpotify(app); } },
-          h('span', {}, isSignedIn() ? 'Підключено' : 'Підключити Spotify'), icon('chevron')),
-      ),
-      group('На цьому пристрої',
-        h('div', { class: 'field' }, h('span', {}, 'Мої тексти'), own),
-        h('div', { class: 'field' }, h('span', {}, 'Збережені з LRCLIB'), cached),
-        h('div', { class: 'field btns' }, (() => {
-          const b = action('Очистити збережені', () =>
-            confirmInline(b, 'Точно очистити?', () => void db.clear('cache').then(() => { cached.textContent = '0'; toast('Збережені тексти очищено. Власні лишилися.'); })));
-          return b;
-        })(), action('Типові налаштування', () => { settings.reset(); build(); })),
-      ),
-      matchMedia('(hover: hover)').matches
-        ? note('Клавіші: пробіл — пауза, ← → — на 5 секунд, ↑ ↓ — рядок вище чи нижче, N і P — інша пісня, L — розташування, F — на весь екран.')
-        : note('Проведи по тексту вбік, щоб перемкнути розташування. Торкнись рядка, щоб перейти до нього.'),
-      note('Тексти: LRCLIB, вільна база, яку наповнюють слухачі. «Співник» — особистий застосунок, не пов’язаний зі Spotify.'),
-    );
-  };
-  build();
-  p.open();
-}
 
 // ---------- Spotify ----------
 

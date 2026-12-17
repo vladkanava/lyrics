@@ -14,9 +14,15 @@ const FADE_MS = 1800;
 
 const VERT = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
 const FRAG = `precision highp float;
-uniform sampler2D a,b;uniform vec2 res;uniform float t,k,bright;
+uniform sampler2D a,b;uniform vec2 res;uniform float t,k,bright,kind,sat,zoom,vig;uniform vec3 flat_;
 mat2 rot(float x){float c=cos(x),s=sin(x);return mat2(c,-s,s,c);}
+// Уся обкладинка обертається навколо центру.
+vec3 disc(sampler2D s,vec2 p){
+  vec3 c=texture2D(s,rot(t*.5)*p*.68+.5).rgb;
+  return mix(c,texture2D(s,rot(-t*.32+2.)*p*.5+.5).rgb,.35);
+}
 vec3 scene(sampler2D s,vec2 p,float seed){
+  if(kind>.5)return disc(s,p);
   p+=.07*vec2(sin(p.y*3.1+t*.9+seed),cos(p.x*2.7-t*.8));
   vec3 c=texture2D(s,rot(t*.23)*p*.62+.5).rgb;
   vec2 q=p-rot(-t*.17)*vec2(.42,.16);
@@ -27,15 +33,20 @@ vec3 scene(sampler2D s,vec2 p,float seed){
 }
 float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 void main(){
-  vec2 p=(gl_FragCoord.xy-.5*res)/max(res.x,res.y);
-  vec3 c=scene(a,p,0.);
-  if(k<1.)c=mix(scene(b,p,2.),c,smoothstep(0.,1.,k));
+  vec2 q=(gl_FragCoord.xy-.5*res)/max(res.x,res.y);
+  vec2 p=q/zoom;
+  vec3 c;
+  if(kind>1.5)c=flat_;
+  else{
+    c=scene(a,p,0.);
+    if(k<1.)c=mix(scene(b,p,2.),c,smoothstep(0.,1.,k));
+  }
   float l=dot(c,vec3(.299,.587,.114));
-  c=max(vec3(0.),mix(vec3(l),c,1.35))*bright*1.15;
+  c=max(vec3(0.),mix(vec3(l),c,1.35*sat))*bright*1.15;
   l=dot(c,vec3(.299,.587,.114));
   c/=1.+l*l*1.7*(1.-bright*.45);
-  c*=1.-.35*dot(p,p)*2.;
-  c+=(hash(gl_FragCoord.xy)-.5)/170.;
+  c*=max(0.,1.-.7*vig*dot(q,q));
+  c+=(hash(gl_FragCoord.xy)-.5)/170.*step(.001,l);
   gl_FragColor=vec4(c,1.);
 }`;
 
@@ -55,6 +66,7 @@ export class Background {
   private request = 0;
   private reduce = matchMedia('(prefers-reduced-motion: reduce)');
   playing = true;
+  private average: [number, number, number] = [60, 70, 80];
 
   constructor(private canvas: HTMLCanvasElement) {
     this.raw = paintSeed('Співник');
@@ -69,6 +81,7 @@ export class Background {
     this.reduce.addEventListener('change', () => this.wake());
     settings.on((_, key) => {
       if (key === 'bgBlur' || key === null) this.upload(false);
+      if (key === 'bgStyle' || key === 'bgOwn') this.tone();
       this.wake();
     });
   }
@@ -89,7 +102,7 @@ export class Background {
   }
 
   private still(): boolean {
-    return this.reduce.matches || settings.value.calm || settings.value.bgSpeed === 0;
+    return this.reduce.matches || settings.value.calm || settings.value.bgSpeed === 0 || !['flow', 'spin'].includes(settings.value.bgStyle);
   }
 
   private init(): void {
@@ -113,7 +126,7 @@ export class Background {
     const loc = gl.getAttribLocation(prog, 'p');
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    for (const u of ['a', 'b', 'res', 't', 'k', 'bright']) this.uni[u] = gl.getUniformLocation(prog, u);
+    for (const u of ['a', 'b', 'res', 't', 'k', 'bright', 'kind', 'sat', 'zoom', 'vig', 'flat_']) this.uni[u] = gl.getUniformLocation(prog, u);
     this.tex = [0, 1].map(() => {
       const t = gl.createTexture()!;
       gl.bindTexture(gl.TEXTURE_2D, t);
@@ -132,9 +145,8 @@ export class Background {
 
   private upload(fade: boolean): void {
     const { pixels, average } = cook(this.raw, settings.value.bgBlur);
-    const dim = (v: number) => Math.round(v * 0.42);
-    document.documentElement.style.setProperty('--tone', `rgb(${average.map(dim).join(' ')})`);
-    document.documentElement.style.setProperty('--accent', accent(average));
+    this.average = average;
+    this.tone();
     const gl = this.gl;
     if (!gl) return;
     if (fade) {
@@ -143,6 +155,14 @@ export class Background {
     }
     gl.bindTexture(gl.TEXTURE_2D, this.tex[this.front]);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, TEX, TEX, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(pixels.buffer));
+  }
+
+  /** Колір сторінки під тлом і світлий відтінок обкладинки. */
+  private tone(): void {
+    const base = flat() ?? this.average;
+    const st = document.documentElement.style;
+    st.setProperty('--tone', `rgb(${base.map((v) => Math.round(v * 0.42)).join(' ')})`);
+    st.setProperty('--accent', accent(this.average));
   }
 
   private resize(): void {
@@ -190,9 +210,25 @@ export class Background {
     gl.uniform2f(this.uni.res, width, height);
     gl.uniform1f(this.uni.t, this.time);
     gl.uniform1f(this.uni.k, Math.min(1, (now - this.fadeFrom) / FADE_MS));
-    gl.uniform1f(this.uni.bright, settings.value.bgBrightness);
+    const s = settings.value;
+    const solid = flat() ?? (s.bgStyle === 'color' ? this.average : null);
+    gl.uniform1f(this.uni.bright, s.bgBrightness);
+    gl.uniform1f(this.uni.kind, solid ? 2 : s.bgStyle === 'spin' ? 1 : 0);
+    gl.uniform1f(this.uni.sat, s.bgColors);
+    gl.uniform1f(this.uni.zoom, s.bgZoom);
+    gl.uniform1f(this.uni.vig, s.bgVignette);
+    const [r, g, b] = solid ?? [0, 0, 0];
+    gl.uniform3f(this.uni.flat_, r / 255, g / 255, b / 255);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
+}
+
+/** Сталий колір тла, якщо людина вибрала його замість обкладинки. */
+function flat(): [number, number, number] | null {
+  const { bgStyle, bgOwn } = settings.value;
+  if (bgStyle === 'black') return [0, 0, 0];
+  if (bgStyle !== 'own') return null;
+  return [1, 3, 5].map((i) => parseInt(bgOwn.slice(i, i + 2), 16)) as [number, number, number];
 }
 
 function canvas2d(): CanvasRenderingContext2D {

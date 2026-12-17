@@ -10,8 +10,6 @@ interface Row {
   shown: boolean;
 }
 
-/** Рядок починає виїжджати трохи раніше, щоб стати на місце рівно вчасно. */
-export const LEAD = 0.15;
 const RESUME_MS = 3500;
 const TAP_SLOP = 9;
 
@@ -20,10 +18,13 @@ type Content = { kind: 'empty' } | { kind: 'synced' } | { kind: 'plain' };
 export class LyricsView {
   readonly el = h('div', { class: 'lyrics' });
   onSeek: (time: number) => void = () => {};
-  onSwipe: () => void = () => {};
+  /** Провели вбік: 1 — ліворуч (далі), -1 — праворуч (назад). */
+  onSwipe: (dir: 1 | -1) => void = () => {};
   /** Дотик повз рядки. */
   onTap: () => void = () => {};
   canSeek = true;
+  /** Скільки знизу закрила панель налаштувань: рядок стає посередині видимої частини. */
+  private cut = 0;
 
   private inner = h('div', { class: 'lyrics-inner' });
   private rows: Row[] = [];
@@ -45,10 +46,10 @@ export class LyricsView {
     this.el.append(this.inner);
     new ResizeObserver(() => this.measure()).observe(this.el);
     settings.on((_, key) => {
-      if (key === null || ['align', 'size', 'weight', 'spacing', 'mode'].includes(key)) requestAnimationFrame(() => this.measure());
-      else if (key === 'neighbors' || key === 'blur') this.layout(false);
+      if (!key?.startsWith('bg')) requestAnimationFrame(() => this.measure());
     });
     void document.fonts?.ready.then(() => this.measure());
+    window.addEventListener('spivnyk-font', () => requestAnimationFrame(() => this.measure()));
     this.bindPointer();
   }
 
@@ -58,6 +59,21 @@ export class LyricsView {
 
   clear(): void {
     this.reset('empty');
+  }
+
+  setCut(px: number): void {
+    if (Math.abs(px - this.cut) < 1) return;
+    this.cut = px;
+    this.layout(true);
+  }
+
+  /** Рядок починає виїжджати трохи раніше, щоб стати на місце рівно вчасно. */
+  private get lead(): number {
+    return settings.value.lead / 1000;
+  }
+
+  private get view(): number {
+    return Math.max(80, this.el.clientHeight - this.cut);
   }
 
   setPlain(text: string): void {
@@ -80,7 +96,7 @@ export class LyricsView {
       return { el: h('p', { class: 'row', 'data-i': i }, h('span', {}, cue.text)), cue, height: 0, shown: false };
     });
     this.inner.append(...this.rows.map((r) => r.el));
-    this.active = cueAt(cues, position + LEAD);
+    this.active = cueAt(cues, position + this.lead);
     this.measure();
     this.update(position);
   }
@@ -104,7 +120,7 @@ export class LyricsView {
   /** Викликається щокадру, поки грає пісня. */
   update(position: number): void {
     if (this.content.kind !== 'synced') return;
-    const i = cueAt(this.cues, position + LEAD);
+    const i = cueAt(this.cues, position + this.lead);
     if (i !== this.active) {
       const step = i - this.active;
       this.active = i;
@@ -140,7 +156,8 @@ export class LyricsView {
 
   private layout(animate: boolean, staggered = false): void {
     if (this.content.kind !== 'synced') return;
-    const { neighbors, blur } = settings.value;
+    const { neighbors, blur, dim, hidePast, motion, anchor: at } = settings.value;
+    const small = this.calm ? 1 : 1 / (1 + settings.value.grow);
     const n = this.rows.length;
     const focus = Math.max(0, this.active);
     let y = 0;
@@ -148,12 +165,14 @@ export class LyricsView {
     for (let i = 0; i < n; i++) {
       const r = this.rows[i];
       this.tops.push(y);
-      if (r.cue.kind === 'line' || i === this.active) y += r.height;
+      // Зменшений рядок займає менше місця, інакше між сусідами були б діри.
+      if (r.cue.kind === 'line' || i === this.active) y += r.height * (i === this.active ? 1 : small);
     }
     this.total = y;
-    const view = this.el.clientHeight;
+    const view = this.view;
+    const full = this.el.clientHeight;
     const focusRow = this.rows[focus];
-    const anchor = view * 0.42 - (focusRow ? Math.min(focusRow.height, view * 0.6) / 2 : 0);
+    const anchor = view * at - (focusRow ? Math.min(focusRow.height, view * 0.6) / 2 : 0);
     // Поки людина гортає сама, вміст не повинен тікати з-під пальця.
     if (!this.free) this.origin = (this.tops[focus] ?? 0) - anchor;
     const moving = animate && !this.calm;
@@ -163,16 +182,16 @@ export class LyricsView {
       const d = i - focus;
       const dist = Math.abs(d);
       const on = i === this.active;
-      const top = this.tops[i] - this.origin;
-      const onScreen = top < view + 80 && top + r.height > -80;
-      const shown = r.cue.kind === 'line' ? this.free || (onScreen && dist <= neighbors) : on;
+      const top = this.tops[i] - this.origin - (on ? 0 : (r.height * (1 - small)) / 2);
+      const onScreen = top < full + 80 && top + r.height > -80;
+      const shown = r.cue.kind === 'line' ? this.free || (onScreen && dist <= neighbors && !(hidePast && i < this.active)) : on;
       const st = r.el.style;
       // Невидимі рядки переставляємо без анімації: їх ніхто не бачить.
       const run = moving && (shown || r.shown);
       st.transitionProperty = run ? '' : animate && (shown || r.shown) ? 'opacity, color' : 'none';
-      st.transitionDelay = run && staggered ? `${Math.max(0, Math.min(d, 7)) * 28}ms, 0ms, 0ms, 0ms` : '0ms';
-      st.transform = `translate3d(0,${top.toFixed(1)}px,0) scale(${on || this.calm ? 1 : 0.955})`;
-      st.opacity = !shown ? '0' : on ? '1' : this.free ? '0.6' : fadeFor(dist, neighbors, d < 0).toFixed(3);
+      st.transitionDelay = run && staggered ? `${Math.round(Math.max(0, Math.min(d, 7)) * 28 * motion)}ms, 0ms, 0ms, 0ms` : '0ms';
+      st.transform = `translate3d(0,${top.toFixed(1)}px,0) scale(${on ? 1 : small.toFixed(4)})`;
+      st.opacity = !shown ? '0' : on ? '1' : this.free ? '0.6' : fadeFor(dist, neighbors, d < 0, dim).toFixed(3);
       st.filter = on || this.free || !blur || !shown ? 'blur(0px)' : `blur(${(blur * Math.min(0.15, 0.012 + dist * 0.024)).toFixed(4)}em)`;
       // Окремий шар GPU тримаємо лише для рядків, які видно.
       st.willChange = shown || r.shown ? 'transform, opacity' : 'auto';
@@ -242,7 +261,7 @@ export class LyricsView {
       }
       const dx = e.clientX - x0;
       if (axis === 'x') {
-        if (Math.abs(dx) > 56) this.onSwipe();
+        if (Math.abs(dx) > 56) this.onSwipe(dx < 0 ? 1 : -1);
       } else if (axis === 'y') {
         if (this.free) {
           if (e.timeStamp - lastT > 80) this.velocity = 0;
@@ -268,7 +287,7 @@ export class LyricsView {
   private tap(e: PointerEvent): void {
     const row = (e.target as Element).closest?.('.row:not(.gap)') as HTMLElement | null;
     const i = row ? Number(row.dataset.i) : -1;
-    if (i >= 0 && this.canSeek && this.rows[i]?.shown) {
+    if (i >= 0 && this.canSeek && settings.value.tapSeek && this.rows[i]?.shown) {
       this.leaveFree();
       this.onSeek(this.cues[i].start);
     } else this.onTap();
@@ -284,9 +303,9 @@ export class LyricsView {
   }
 
   private moveFree(y: number): void {
-    const view = this.el.clientHeight;
-    const max = this.origin + view * 0.42;
-    const min = this.origin - this.total + view * 0.42;
+    const middle = this.view * settings.value.anchor;
+    const max = this.origin + middle;
+    const min = this.origin - this.total + middle;
     this.freeY = Math.max(min, Math.min(max, y));
     this.inner.style.transform = `translate3d(0,${this.freeY.toFixed(1)}px,0)`;
   }
@@ -294,10 +313,11 @@ export class LyricsView {
   private glide(): void {
     let last = performance.now();
     const run = (now: number) => {
-      const dt = Math.min(40, now - last);
+      const dt = now - last;
       last = now;
+      // Гасне за справжнім часом: на повільному екрані докручування не тягнеться вічно.
       this.velocity *= Math.exp(-dt / 325);
-      this.moveFree(this.freeY + this.velocity * dt);
+      this.moveFree(this.freeY + this.velocity * Math.min(40, dt));
       if (Math.abs(this.velocity) > 0.02) this.inertia = requestAnimationFrame(run);
       else this.scheduleResume();
     };
@@ -322,7 +342,7 @@ export class LyricsView {
   }
 }
 
-function fadeFor(dist: number, neighbors: number, past: boolean): number {
+function fadeFor(dist: number, neighbors: number, past: boolean, dim: number): number {
   const k = Math.max(0, 1 - (dist - 1) / Math.max(1, neighbors));
-  return (past ? 0.34 : 0.46) * (0.3 + 0.7 * k);
+  return dim * (past ? 0.75 + 0.25 * Math.max(0, dim * 2 - 1) : 1) * (0.3 + 0.7 * k);
 }

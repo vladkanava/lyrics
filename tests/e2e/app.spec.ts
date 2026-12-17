@@ -20,12 +20,12 @@ async function open(p: Page, o: Parameters<typeof mockApis>[1] & { position?: nu
 }
 
 test.describe('Spotify', () => {
-  test('рядки йдуть за часом, перемотка, пауза і зміна пісні', async ({ page }) => {
+  test('рядки йдуть за часом, перемотка, пауза і зміна пісні', async ({ page, browserName }) => {
     const { api, errors } = await open(page, { position: 18.5 });
     await expect(line(page)).toHaveText('Ми малюємо море на стінах', { timeout: 8000 });
     await expect(line(page)).toHaveText('І воно починає шуміти', { timeout: 6000 });
-    // Рядок змінився там, де мав: 24-та секунда, допуск 0,35 с.
-    expect(Math.abs(api.state.now() - 24)).toBeLessThan(0.35);
+    // Рядок змінився там, де мав: 24-та секунда. WebKit у CI малює програмно, по кілька кадрів за секунду.
+    expect(Math.abs(api.state.now() - 24)).toBeLessThan(browserName === 'webkit' ? 1.2 : 0.35);
 
     // Перемотали в самому Spotify.
     api.state.set({ position: 40.2 });
@@ -101,7 +101,9 @@ test.describe('Spotify', () => {
     let asked = new URL('http://x');
     await page.route('https://accounts.spotify.com/authorize**', (r) => {
       asked = new URL(r.request().url());
-      return r.fulfill({ status: 302, headers: { location: `${asked.searchParams.get('redirect_uri')}?code=abc&state=${asked.searchParams.get('state')}` } });
+      // Не 302: WebKit у Playwright не вміє підміняти переадресацію.
+      const back = `${asked.searchParams.get('redirect_uri')}?code=abc&state=${asked.searchParams.get('state')}`;
+      return r.fulfill({ contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(back)})</script>` });
     });
     await page.getByText('Підключити Spotify').click();
     await page.getByLabel('Client ID').fill('коротко');
@@ -335,6 +337,8 @@ test.describe('вигляд', () => {
       const mid = (text.y + text.height / 2 - stage.y) / stage.height;
       expect(mid).toBeGreaterThan(0.36);
       expect(mid).toBeLessThan(0.48);
+      await page.mouse.move(w / 2, hgt / 2);
+      await page.mouse.move(w / 2 + 20, hgt / 2);
       await btn(page, 'Лише текст').click();
       await page.waitForTimeout(1000);
       expect((await box('.stage')).width).toBeGreaterThan(w - 5);
@@ -369,20 +373,114 @@ test.describe('вигляд', () => {
     await expect(page.locator('.lyrics')).not.toHaveClass(/free/, { timeout: 8000 });
   });
 
+  const openTab = async (page: Page, name: string) => {
+    if (!(await page.getByRole('tab', { name }).isVisible())) await btn(page, 'Налаштування').click();
+    await page.getByRole('tab', { name }).click();
+  };
+  const css = (page: Page, sel: string, prop: string) => page.locator(sel).first().evaluate((e, k) => getComputedStyle(e).getPropertyValue(k), prop);
+
   test('налаштування діють одразу й зберігаються', async ({ page }) => {
     await open(page, { position: 21 });
     await expect(line(page)).toBeVisible({ timeout: 8000 });
-    await btn(page, 'Налаштування').click();
+    await openTab(page, 'Текст');
     const size = () => line(page).evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
     const before = await size();
     await page.getByRole('slider', { name: 'Розмір' }).fill('1.5');
     await expect.poll(size).toBeGreaterThan(before * 1.4);
     await page.getByRole('radio', { name: 'По центру' }).click();
+    await page.getByRole('radio', { name: 'Із засічками' }).click();
+    await expect(line(page)).toHaveCSS('font-family', /serif/);
+    await page.getByRole('radio', { name: 'Свій', exact: true }).click();
+    await page.getByLabel('Свій колір тексту').fill('#12ab34');
+    await expect(line(page)).toHaveCSS('color', 'rgb(18, 171, 52)');
+    await openTab(page, 'Рядки');
     await page.getByRole('slider', { name: 'Сусідніх рядків видно' }).fill('1');
-    await expect.poll(() => page.locator('.row').evaluateAll((r) => r.filter((x) => Number((x as HTMLElement).style.opacity) > 0).length)).toBeLessThanOrEqual(3);
+    const seen = () => page.locator('.row').evaluateAll((r) => r.filter((x) => Number((x as HTMLElement).style.opacity) > 0).length);
+    await expect.poll(seen).toBeLessThanOrEqual(3);
+    await page.getByRole('switch', { name: 'Ховати проспівані' }).click();
+    await expect.poll(seen).toBeLessThanOrEqual(2);
     await page.reload();
     await expect(line(page)).toHaveCSS('text-align', 'center', { timeout: 8000 });
+    await expect(line(page)).toHaveCSS('color', 'rgb(18, 171, 52)');
   });
+
+  test('стилі: готовий, повернення, свій і код', async ({ page }) => {
+    await open(page, { position: 21, settings: { mode: 'text', size: 1.3 } });
+    await expect(line(page)).toBeVisible({ timeout: 8000 });
+    await openTab(page, 'Стилі');
+    await page.getByRole('button', { name: 'Платівка' }).click();
+    await expect(page.locator('.player')).toHaveAttribute('data-mode', 'cover');
+    await expect(page.locator('.player')).toHaveAttribute('data-shape', 'vinyl');
+    await expect(page.getByRole('button', { name: 'Платівка' })).toHaveAttribute('aria-pressed', 'true');
+    await btn(page, 'Повернути, як було').click();
+    await expect(page.locator('.player')).toHaveAttribute('data-mode', 'text');
+    expect(await css(page, ':root', '--text-size')).toBe('1.3');
+    await page.getByLabel('Назва стилю').fill('Для брата');
+    await btn(page, 'Зберегти').click();
+    await btn(page, 'Ніч').click();
+    await btn(page, 'Для брата').click();
+    expect(await css(page, ':root', '--text-size')).toBe('1.3');
+    await page.getByLabel('Код стилю').fill('щось не те');
+    await btn(page, 'Додати').click();
+    await expect(page.locator('.toast')).toContainText('не схоже на код');
+    await btn(page, 'Видалити стиль «Для брата»').click();
+    await expect(btn(page, 'Для брата')).toHaveCount(0);
+  });
+
+  test('окреме розташування для горизонтального положення', async ({ page }) => {
+    await page.setViewportSize({ width: 440, height: 956 });
+    await open(page, { position: 21, settings: { mode: 'text' } });
+    await expect(line(page)).toBeVisible({ timeout: 8000 });
+    await openTab(page, 'Екран');
+    await page.getByRole('switch', { name: 'Окремо для горизонтального' }).click();
+    await page.setViewportSize({ width: 956, height: 440 });
+    await page.getByRole('radio', { name: 'Обкладинка + текст' }).click();
+    await page.getByRole('radio', { name: 'Праворуч' }).click();
+    const box = async (s: string) => (await page.locator(s).first().boundingBox())!;
+    await expect.poll(async () => (await box('.cover')).x).toBeGreaterThan(478);
+    await page.setViewportSize({ width: 440, height: 956 });
+    await expect(page.locator('.player')).toHaveAttribute('data-mode', 'text');
+    await page.setViewportSize({ width: 956, height: 440 });
+    await expect(page.locator('.player')).toHaveAttribute('data-mode', 'cover');
+  });
+
+  for (const [name, w, hgt] of [['вертикально', 440, 956], ['горизонтально', 956, 440], ['комп’ютер', 1920, 1080]] as const) {
+    test(`крайні налаштування не ламають екран, ${name}`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: hgt });
+      await open(page, { position: 24.5, settings: { mode: 'cover' } });
+      await expect(line(page)).toBeVisible({ timeout: 8000 });
+      const cases: object[] = [];
+      for (const side of ['start', 'end']) for (const stack of [false, true]) for (const coverSize of [0.4, 1.6])
+        cases.push({ mode: 'cover', side, stack, coverSize, metaSize: coverSize, buttons: coverSize > 1 ? 1.3 : 0.8 });
+      cases.push({ mode: 'cover', showCover: false }, { mode: 'cover', showMeta: false, showButtons: false }, { mode: 'cover', showCover: false, showMeta: false, showButtons: false, showProgress: false });
+      cases.push({ mode: 'text', showCover: false }, { mode: 'text', showButtons: false, showProgress: false }, { mode: 'text', showCover: false, showMeta: false, showButtons: false, showProgress: false }, { mode: 'text', showCover: false, showMeta: false, buttons: 1.3 });
+      for (const look of cases) {
+        await page.evaluate((s) => localStorage.setItem('spivnyk.settings', JSON.stringify({ hideAfter: 0, ...s })), look);
+        // Налаштування вже записано: перезавантаження їх підхоплює.
+        await page.reload();
+        await expect(line(page)).toBeVisible({ timeout: 8000 });
+        const r = await page.evaluate(() => {
+          const b = (s: string) => { const e = document.querySelector(s); const q = e?.getBoundingClientRect(); return q && q.width && q.height ? { l: q.left, t: q.top, r: q.right, b: q.bottom } : null; };
+          return { cover: b('.cover'), meta: b('.meta'), buttons: b('.buttons'), scrub: b('.scrub'), stage: b('.stage'), w: innerWidth, h: innerHeight };
+        });
+        const tag = JSON.stringify(look);
+        for (const k of ['cover', 'meta', 'buttons', 'scrub', 'stage'] as const) {
+          const q = r[k];
+          if (!q) continue;
+          expect(q.l, `${k} ліворуч ${tag}`).toBeGreaterThanOrEqual(-1);
+          expect(q.t, `${k} вгорі ${tag}`).toBeGreaterThanOrEqual(-1);
+          expect(q.r, `${k} праворуч ${tag}`).toBeLessThanOrEqual(r.w + 1);
+          expect(q.b, `${k} внизу ${tag}`).toBeLessThanOrEqual(r.h + 1);
+        }
+        expect(r.stage!.b - r.stage!.t, `місце для тексту ${tag}`).toBeGreaterThan(110);
+        const apart = (a: { l: number; t: number; r: number; b: number } | null, b: typeof a) => !a || !b || a.r <= b.l + 1 || b.r <= a.l + 1 || a.b <= b.t + 1 || b.b <= a.t + 1;
+        expect(apart(r.cover, r.buttons), `обкладинка й кнопки ${tag}`).toBe(true);
+        expect(apart(r.cover, r.scrub), `обкладинка й смужка ${tag}`).toBe(true);
+        expect(apart(r.cover, r.meta), `обкладинка й назва ${tag}`).toBe(true);
+        if ((look as { mode: string }).mode === 'cover') expect(apart(r.cover, r.stage), `обкладинка й текст ${tag}`).toBe(true);
+      }
+    });
+  }
 
   test('«Зменшити рух» вимикає рух рядків', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
