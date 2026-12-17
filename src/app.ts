@@ -9,7 +9,7 @@ import { SpotifySource, type SpotifyStatus } from './sources/spotify';
 import type { LyricsRecord, Source, SourceEvent, Track } from './types';
 import { Background } from './ui/background';
 import { coverArt } from './ui/cover';
-import { formatTime, h, icon, iconButton, pickFiles, setIcon } from './ui/dom';
+import { formatTime, h, icon, iconButton, isIos, isStandalone, pickFiles, setIcon } from './ui/dom';
 import { LyricsView } from './ui/lyrics';
 import { toast } from './ui/panels';
 import * as dialogs from './ui/dialogs';
@@ -67,13 +67,15 @@ export class App {
 
     const tools = h(
       'nav', { class: 'tools', 'aria-label': 'Дії' },
-      iconButton('home', 'На головну', () => this.showHome()),
+      h('div', { class: 'pill' }, iconButton('home', 'На головну', () => this.showHome())),
       h('span', { class: 'tools-gap' }),
-      this.btnQueue,
-      iconButton('lines', 'Текст пісні', () => dialogs.openSongText(this)),
-      this.btnMode,
-      this.btnFull,
-      iconButton('settings', 'Налаштування', () => dialogs.openSettings(this)),
+      h('div', { class: 'pill' },
+        this.btnQueue,
+        iconButton('lines', 'Текст пісні', () => dialogs.openSongText(this)),
+        this.btnMode,
+        this.btnFull,
+        iconButton('settings', 'Налаштування', () => dialogs.openSettings(this)),
+      ),
     );
     this.btnFull.hidden = !document.fullscreenEnabled;
     const meta = h('div', { class: 'meta' }, this.title, this.artist, this.album);
@@ -229,11 +231,14 @@ export class App {
 
   private paintCaps(): void {
     const c = this.active?.caps() ?? { control: false, seek: false, skip: false };
+    // Без звуку й без часу рядків кнопці «Грати» нема чого робити.
+    const idle = this.active === this.manual && (this.view === 'plain' || this.view === 'none');
+    if (idle) c.control = c.seek = false;
     this.btnPlay.hidden = !c.control;
     this.btnPrev.hidden = this.btnNext.hidden = !c.skip;
     this.buttons.hidden = !c.control && !c.skip;
     this.bar.disabled = !c.seek;
-    this.scrub.hidden = !this.active?.state().duration;
+    this.scrub.hidden = idle || !this.active?.state().duration;
     this.lyrics.canSeek = c.seek;
     this.btnQueue.hidden = this.active !== this.local;
   }
@@ -351,9 +356,9 @@ export class App {
     if (signal.aborted) return;
     const next =
       this.active === this.spotify ? await this.spotify.peekNext()
-      : this.active === this.local ? (this.local.queue[this.local.index + 1]?.track ?? null)
+      : this.active === this.local ? await this.local.peekNext()
       : null;
-    if (next?.kind !== 'song' || !next.artists.length || !next.duration || signal.aborted) return;
+    if (next?.kind !== 'song' || !next.artists.length || signal.aborted) return;
     await this.lookup(next, signal).catch(() => {});
   }
 
@@ -382,6 +387,7 @@ export class App {
   private setView(v: View): void {
     this.view = v;
     this.player.dataset.view = v;
+    this.paintCaps();
     const find = () => h('button', { type: 'button', class: 'btn', onclick: () => dialogs.openSearch(this, true) }, 'Знайти вручну');
     const add = () => h('button', { type: 'button', class: 'btn', onclick: () => dialogs.openAddText(this) }, 'Додати свій текст');
     const box = (head: string, text: string, ...btns: HTMLElement[]) =>
@@ -558,6 +564,7 @@ export class App {
         card('book', 'Мої тексти', 'Додані вручну й синхронізовані тобою.', () => dialogs.openLibrary(this)),
       ),
       h('button', { type: 'button', class: 'link', onclick: () => this.openDemo() }, 'Подивитися, як це виглядає'),
+      isIos && !isStandalone() ? h('p', { class: 'home-tip' }, 'Щоб відкривати на весь екран: «Поділитися» → «На початковий екран».') : '',
     );
   }
 
@@ -632,7 +639,7 @@ export class App {
       const jump = (d: number) => s?.caps().seek && void s.seek(Math.max(0, s.state().position + d));
       switch (e.code) {
         case 'Space':
-          if (t.matches?.('button') || this.atHome) return;
+          if (t.matches?.('button:focus-visible') || this.atHome) return;
           this.togglePlay();
           break;
         case 'ArrowLeft': jump(-5); break;

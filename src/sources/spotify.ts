@@ -51,6 +51,7 @@ export class SpotifySource extends BaseSource {
   private running = false;
   private polling = false;
   private again = false;
+  private inflight: AbortController | null = null;
   private controllable = true;
   private disallows: Record<string, boolean> = {};
   /** Після власної команди старі відповіді ще якийсь час ігноруємо. */
@@ -63,7 +64,10 @@ export class SpotifySource extends BaseSource {
   constructor() {
     super();
     document.addEventListener('visibilitychange', () => {
-      if (this.running && document.visibilityState === 'visible') this.pollSoon(0);
+      if (!this.running || document.visibilityState !== 'visible') return;
+      // Запит, розпочатий перед згортанням, iOS могла приспати: не чекаємо його.
+      this.inflight?.abort();
+      this.pollSoon(0);
     });
     window.addEventListener('online', () => this.running && this.pollSoon(0));
   }
@@ -106,10 +110,11 @@ export class SpotifySource extends BaseSource {
     if (document.visibilityState === 'hidden') return; // продовжимо, коли екран знову видно
     this.polling = true;
     const gen = this.generation;
+    const ctl = (this.inflight = new AbortController());
     let wait = POLL_IDLE;
     try {
       const sent = performance.now();
-      const res = await this.call('GET', '?additional_types=track,episode');
+      const res = await this.call('GET', '?additional_types=track,episode', ctl.signal);
       const got = performance.now();
       if (gen !== this.generation) return;
       this.failures = 0;
@@ -134,6 +139,10 @@ export class SpotifySource extends BaseSource {
         this.setStatus({ kind: 'signin', message: e.message });
         return;
       }
+      if (ctl.signal.aborted) {
+        wait = 0;
+        return;
+      }
       this.failures++;
       wait = Math.min(30_000, 2000 * 2 ** Math.min(this.failures, 4));
       if (this.failures > 1) this.setStatus({ kind: 'offline' });
@@ -147,9 +156,12 @@ export class SpotifySource extends BaseSource {
     }
   }
 
-  private async call(method: string, path: string): Promise<Response> {
+  private async call(method: string, path: string, signal?: AbortSignal): Promise<Response> {
     const go = (token: string) =>
-      fetch(API + path, { method, headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10_000), cache: 'no-store' });
+      fetch(API + path, {
+        method, headers: { Authorization: `Bearer ${token}` }, cache: 'no-store',
+        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(10_000)]) : AbortSignal.timeout(10_000),
+      });
     const token = await accessToken();
     const res = await go(token);
     return res.status === 401 ? go(await accessToken(token)) : res;
@@ -198,7 +210,8 @@ export class SpotifySource extends BaseSource {
     if (!r.is_playing) return POLL_PAUSED;
     // Перед кінцем пісні питаємо точно на стику, щоб одразу підхопити наступну.
     const left = (track.duration - this.clock.position()) * 1000 + 350;
-    return Math.min(POLL_PLAYING, Math.max(500, left));
+    // Плавний перехід у Spotify перемикає пісню до 12 секунд раніше, тож під кінець питаємо частіше.
+    return Math.min(left < 13_000 ? 1500 : POLL_PLAYING, Math.max(500, left));
   }
 
   state(): PlaybackState {

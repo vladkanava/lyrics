@@ -400,6 +400,7 @@ test.describe('офлайн', () => {
     await page.getByLabel('Назва').fill('Офлайн');
     await page.getByLabel('Слова').fill('[00:00.00]Працює без мережі');
     await btn(page, 'Зберегти').click();
+    await expect(page.locator('.toast')).toContainText('Збережено');
     await context.setOffline(true);
     await page.reload();
     await page.getByText('Мої тексти').click();

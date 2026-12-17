@@ -174,6 +174,8 @@ export class LyricsView {
       st.transform = `translate3d(0,${top.toFixed(1)}px,0) scale(${on || this.calm ? 1 : 0.955})`;
       st.opacity = !shown ? '0' : on ? '1' : this.free ? '0.6' : fadeFor(dist, neighbors, d < 0).toFixed(3);
       st.filter = on || this.free || !blur || !shown ? 'blur(0px)' : `blur(${(blur * Math.min(0.15, 0.012 + dist * 0.024)).toFixed(4)}em)`;
+      // Окремий шар GPU тримаємо лише для рядків, які видно.
+      st.willChange = shown || r.shown ? 'transform, opacity' : 'auto';
       st.visibility = shown || r.shown ? 'visible' : 'hidden';
       r.el.classList.toggle('on', on);
       if (on) r.el.setAttribute('aria-current', 'true');

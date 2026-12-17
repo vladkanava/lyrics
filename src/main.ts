@@ -18,5 +18,14 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
     navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { updateViaCache: 'none' }).catch((e) => console.warn('Офлайн-режим недоступний', e));
   });
 }
+// На iPhone клавіатура накриває низ сторінки: піднімаємо панель над нею.
+const vv = window.visualViewport;
+const fitKeyboard = () => {
+  const hidden = vv ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0;
+  document.documentElement.style.setProperty('--kb', `${hidden > 80 ? hidden : 0}px`);
+};
+vv?.addEventListener('resize', fitKeyboard);
+vv?.addEventListener('scroll', fitKeyboard);
+
 // Просимо браузер не чистити збережені тексти, коли бракує місця.
 void navigator.storage?.persist?.();

@@ -5,7 +5,7 @@ import { BaseSource } from './base';
 /** Пісня без звуку: лише годинник, щоб іти за музикою, яка грає деінде. */
 export class ManualSource extends BaseSource {
   readonly name = 'manual';
-  private clock = new SongClock();
+  private clock = new SongClock(() => Date.now()); // іде далі, навіть коли телефон спав
   private endTimer = 0;
 
   open(track: Track, autoplay: boolean): void {

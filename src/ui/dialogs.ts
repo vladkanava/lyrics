@@ -206,7 +206,10 @@ export function openSearch(app: App, forCurrent: boolean): void {
     const t: Track = {
       id: `lrclib:${item.id}`, title: item.trackName, artists: [item.artistName], album: item.albumName ?? '', duration: item.duration ?? 0, cover: null, kind: 'song',
     };
-    void db.put('cache', { ...recordFromChoice(item, t), pinned: true }).catch(() => {}).then(() => app.openManual(t));
+    void db.put('cache', { ...recordFromChoice(item, t), pinned: true }).catch(() => {}).then(() => {
+      app.openManual(t);
+      if (item.syncedLyrics) toast('Торкнись рядка, який зараз співають, і текст піде в такт.', 7000);
+    });
   };
   const pickOwn = (r: LyricsRecord) => {
     p.close();

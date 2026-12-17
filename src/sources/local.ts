@@ -87,6 +87,14 @@ export class LocalSource extends BaseSource {
     this.changed();
   }
 
+  /** Наступна пісня в черзі з уже прочитаними тегами. */
+  async peekNext(): Promise<Track | null> {
+    const e = this.queue[this.index + 1];
+    if (!e) return null;
+    if (!e.tagged) await this.readTags(e);
+    return e.track;
+  }
+
   private waitDuration(entry: Entry): Promise<void> {
     const a = this.audio;
     const take = () => {
