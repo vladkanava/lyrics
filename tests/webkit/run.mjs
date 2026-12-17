@@ -21,8 +21,11 @@ const PATCH = `<script>{window.__changes=[];window.__frames=[];const t=n=>{__fra
 new MutationObserver(m=>m.forEach(x=>x.target.classList?.contains('on')&&__changes.push([Date.now(),x.target.textContent]))).observe(document,{subtree:true,attributes:true,attributeFilter:['class']});const f=window.fetch.bind(window);window.fetch=(u,o={})=>{const s=String(u instanceof Request?u.url:u);
 if(/^https:\\/\\/(api\\.spotify|accounts\\.spotify|lrclib)/.test(s))return f('/mock?m='+(o.method||'GET')+'&u='+encodeURIComponent(s),{signal:o.signal});return f(u,o)}}</script>`;
 
+const log = [];
+const t0 = Date.now();
 const server = createServer((req, res) => {
   const u = new URL(req.url, `http://127.0.0.1:${PORT}`);
+  if (process.env.LOG && req.headers['sec-fetch-dest'] !== 'image' && !u.pathname.startsWith('/mock')) log.push(`${((Date.now() - t0) / 1000).toFixed(1)} ${u.pathname} ${req.headers['sec-fetch-dest'] ?? ''}`);
   const send = (status, body, type = 'application/json', headers = {}) => {
     res.writeHead(status, { 'content-type': type, 'access-control-allow-origin': '*', 'cache-control': 'no-store', ...headers });
     res.end(body);
@@ -183,7 +186,8 @@ try {
     await js("navigator.serviceWorker.getRegistrations().then(r=>window.__sw=r.map(x=>[x.scope,x.installing?.state,x.waiting?.state,x.active?.state]).concat([[document.readyState]]))");
     await sleep(500);
     console.log('  SW:', JSON.stringify(await js('return window.__sw')));
-    await until('service worker', () => js("return navigator.serviceWorker.controller!==null||(navigator.serviceWorker.ready.then(()=>{}),false)"), 25000);
+    if (process.env.LOG) console.log(log.join('\n'));
+    await until('service worker', () => js("return navigator.serviceWorker.controller!==null||(navigator.serviceWorker.ready.then(()=>{}),false)"), 45000);
     await js("const q=indexedDB.open('spivnyk');q.onsuccess=()=>{const s=q.result.transaction('own','readwrite').objectStore('own');s.put({key:'h|oflain',title:'Офлайн',artist:'Х',album:'',duration:0,source:'own',synced:'[00:00.00]Працює без мережі',plain:'',instrumental:false,savedAt:1})}");
     await sleep(500);
     server.closeAllConnections();

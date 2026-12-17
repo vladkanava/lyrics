@@ -16,9 +16,18 @@ void handleReturn().then((r) => {
 });
 
 if ('serviceWorker' in navigator && import.meta.env.PROD && !PREVIEW) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { updateViaCache: 'none' }).catch((e) => console.warn('Офлайн-режим недоступний', e));
-  });
+  // WebKit може назавжди застрягнути на «installing», якщо сторінку перезавантажили одразу
+  // після реєстрації. Тому реєструємо трохи згодом, а застряглу реєстрацію починаємо спочатку.
+  const sw = `${import.meta.env.BASE_URL}sw.js`;
+  const register = async (last = false): Promise<void> => {
+    const reg = await navigator.serviceWorker.register(sw, { updateViaCache: 'none' });
+    const worker = reg.installing;
+    if (!worker || last) return;
+    setTimeout(() => {
+      if (worker.state === 'installing' && !reg.active) void reg.unregister().then(() => register(true)).catch(() => {});
+    }, 20_000);
+  };
+  window.addEventListener('load', () => setTimeout(() => register().catch((e) => console.warn('Офлайн-режим недоступний', e)), 1500));
 }
 // На iPhone клавіатура накриває низ сторінки: піднімаємо панель над нею.
 const vv = window.visualViewport;

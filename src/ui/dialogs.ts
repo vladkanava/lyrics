@@ -1,6 +1,6 @@
 import type { App } from '../app';
 import { db } from '../core/db';
-import { recordFromChoice, searchLrclib, type LrclibItem } from '../core/lrclib';
+import { recordFromChoice, searchLrclib, searchPlan, type LrclibItem } from '../core/lrclib';
 import { isLrc, lrcMeta, parseLrc } from '../core/lrc';
 import { parseFileName, searchableText, songKey } from '../core/names';
 import { PREVIEW, settings, type Align, type Mode } from '../core/settings';
@@ -228,7 +228,6 @@ export function openSearch(app: App, forCurrent: boolean): void {
 }
 
 async function wideSearch(title: string, artist: string, signal: AbortSignal): Promise<LrclibItem[]> {
-  const { searchPlan } = await import('../core/lrclib');
   const steps = searchPlan({ title: title || artist, artists: title && artist ? [artist] : [] }).slice(0, 3).flat();
   const lists = await Promise.allSettled(steps.map((q) => searchLrclib(q, signal)));
   if (lists.every((l) => l.status === 'rejected')) throw new Error('search failed');
