@@ -6,6 +6,9 @@ export class Panel {
   readonly body = h('div', { class: 'sheet-body' });
   private titleEl: HTMLElement;
   onClose: () => void = () => {};
+  /** Чи є незбережена робота: тоді перше закриття лише попереджає. */
+  unsaved: () => boolean = () => false;
+  private warned = false;
 
   constructor(title: string, opts: { wide?: boolean; back?: () => void } = {}) {
     this.titleEl = h('h2', {}, title);
@@ -17,20 +20,28 @@ export class Panel {
         { class: 'sheet-head' },
         opts.back
           ? iconButton('back', 'Назад', () => {
+              if (!this.mayLeave()) return;
               this.close();
               opts.back!();
             })
           : null,
         this.titleEl,
-        iconButton('close', 'Закрити', () => this.close()),
+        iconButton('close', 'Закрити', () => this.leave()),
       ),
       this.body,
     );
-    this.dialog.addEventListener('click', (e) => {
-      if (e.target !== this.dialog) return;
+    const outside = (e: MouseEvent) => {
       const r = this.dialog.getBoundingClientRect();
-      const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-      if (!inside) this.close();
+      return e.target === this.dialog && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
+    };
+    // Рахуємо лише натискання, що почалося поза панеллю, а не виділення тексту з виїздом за край.
+    let began = false;
+    this.dialog.addEventListener('pointerdown', (e) => (began = outside(e)));
+    this.dialog.addEventListener('click', (e) => began && outside(e) && this.leave());
+    this.dialog.addEventListener('cancel', (e) => {
+      if (e.target !== this.dialog) return;
+      e.preventDefault();
+      this.leave();
     });
     this.dialog.addEventListener('close', () => {
       this.dialog.remove();
@@ -45,6 +56,18 @@ export class Panel {
     // Без автофокуса на полях: на телефоні він одразу викидає клавіатуру.
     (document.activeElement as HTMLElement | null)?.blur();
     return this;
+  }
+
+  private mayLeave(): boolean {
+    if (this.warned || !this.unsaved()) return true;
+    this.warned = true;
+    toast('Не збережено. Натисни ще раз, щоб вийти без збереження.');
+    setTimeout(() => (this.warned = false), 4200);
+    return false;
+  }
+
+  leave(): void {
+    if (this.mayLeave()) this.close();
   }
 
   /** Закриває з короткою анімацією зникнення. */

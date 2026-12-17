@@ -310,6 +310,8 @@ export function openAddText(app: App, edit?: LyricsRecord, back?: () => void): v
   const artist = h('input', { type: 'text', value: edit?.artist ?? t?.artists[0] ?? '', placeholder: 'Виконавець', 'aria-label': 'Виконавець', autocomplete: 'off' });
   const area = h('textarea', { rows: 12, placeholder: 'Встав слова пісні або вміст файлу .lrc', 'aria-label': 'Слова', spellcheck: false });
   area.value = edit?.synced ?? edit?.plain ?? '';
+  const before = area.value;
+  p.unsaved = () => area.value !== before && area.value.trim() !== '';
   const err = h('p', { class: 'error', role: 'alert' });
   const save = async (sync: boolean) => {
     if (!title.value.trim() || !area.value.trim()) {

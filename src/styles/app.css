@@ -66,6 +66,15 @@ button { background: none; border: 0; padding: 0; cursor: pointer; touch-action:
 .link:has(+ .home-tip) { margin-bottom: 0; }
 .link { align-self: start; padding: 12px 18px; margin: 14px 0 auto; color: var(--ink-2); font-size: 16px; text-decoration: underline; text-decoration-color: rgb(255 255 255 / 0.3); text-underline-offset: 4px; }
 
+@media (max-height: 520px) and (min-width: 700px) {
+  .home { max-width: 860px; padding-top: calc(var(--st) + 18px); }
+  .home h1 { font-size: 36px; }
+  .home-lead { margin: 2px 0 16px; }
+  .cards { grid-template-columns: 1fr 1fr; }
+  .link { margin-top: 6px; }
+}
+@media (min-width: 1400px) and (min-height: 800px) { .home { zoom: 1.2; } }
+
 /* ---------- програвач ---------- */
 
 .player { position: absolute; inset: 0; display: grid; --pad: clamp(22px, 5vw, 92px); --fs: calc(clamp(27px, min(8.3vw, 3.2vh + 2.2vw), 128px) * var(--text-size)); }

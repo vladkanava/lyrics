@@ -118,18 +118,7 @@ export function openSyncEditor(app: App, given?: LyricsRecord): void {
     } else if (e.code === 'ArrowLeft' && source.caps().seek) void source.seek(Math.max(0, source.state().position - 3));
   };
   p.dialog.addEventListener('keydown', keys);
-  // Випадкове закриття не повинно знищити роботу.
-  let asked = false;
-  const guard = (e: Event) => {
-    if (!dirty || asked) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    asked = true;
-    toast('Не збережено. Натисни ще раз, щоб вийти без збереження.');
-    setTimeout(() => (asked = false), 4200);
-  };
-  p.dialog.addEventListener('cancel', guard);
-  p.dialog.querySelector('.sheet-head .icon-btn:last-child')!.addEventListener('click', guard, true);
+  p.unsaved = () => dirty;
 
   const timer = setInterval(() => {
     clock.textContent = formatTime(source.state().position);

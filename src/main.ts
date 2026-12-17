@@ -4,13 +4,14 @@ import { handleReturn } from './sources/spotify-auth';
 import { showReturnLink } from './ui/dialogs';
 import { toast } from './ui/panels';
 
-const returned = handleReturn();
-void returned.then((r) => {
-  const app = new App();
-  if (r.kind === 'ok') toast('Spotify підключено.');
+const app = new App();
+void handleReturn().then((r) => {
+  if (r.kind === 'ok') {
+    toast('Spotify підключено.');
+    app.spotify.start();
+  }
   else if (r.kind === 'error') toast(r.message, 7000);
   else if (r.kind === 'elsewhere') showReturnLink(r.link);
-  void app;
 });
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
