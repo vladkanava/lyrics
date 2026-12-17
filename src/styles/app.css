@@ -63,6 +63,7 @@ button { background: none; border: 0; padding: 0; cursor: pointer; touch-action:
 .card-text span { color: var(--ink-2); font-size: 15px; }
 .card > .icon:last-child { width: 18px; opacity: 0.5; }
 .home-tip { color: var(--ink-3); font-size: 14.5px; padding: 0 18px; margin-bottom: auto; }
+.cards .home-tip { margin: 0 0 6px; padding-inline: 2px; color: var(--ink-2); }
 .link:has(+ .home-tip) { margin-bottom: 0; }
 .link { align-self: start; padding: 12px 18px; margin: 14px 0 auto; color: var(--ink-2); font-size: 16px; text-decoration: underline; text-decoration-color: rgb(255 255 255 / 0.3); text-underline-offset: 4px; }
 

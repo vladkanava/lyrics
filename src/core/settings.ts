@@ -1,3 +1,6 @@
+/** Збірка для попереднього перегляду: без мережі, отже без Spotify і LRCLIB. */
+export const PREVIEW = import.meta.env?.MODE === 'preview';
+
 export type Align = 'left' | 'center' | 'right';
 export type Mode = 'cover' | 'text';
 

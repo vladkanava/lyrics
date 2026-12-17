@@ -3,7 +3,7 @@ import { db } from '../core/db';
 import { recordFromChoice, searchLrclib, type LrclibItem } from '../core/lrclib';
 import { isLrc, lrcMeta, parseLrc } from '../core/lrc';
 import { parseFileName, searchableText, songKey } from '../core/names';
-import { settings, type Align, type Mode } from '../core/settings';
+import { PREVIEW, settings, type Align, type Mode } from '../core/settings';
 import { getClientId, handleReturn, isSignedIn, looksLikeClientId, redirectUri, setClientId, signIn, signOut } from '../sources/spotify-auth';
 import type { LyricsRecord, Track } from '../types';
 import { formatTime, h, icon, iconButton, pickFiles, saveFile } from './dom';
@@ -46,7 +46,7 @@ export function openSettings(app: App): void {
         toggle('Непрозорі панелі', s.solid, (v) => set('solid', v)),
       ),
       note('Затримка звуку потрібна для бездротових навушників і телевізора: якщо рядки випереджають спів в усіх піснях, збільш її.'),
-      group('Spotify',
+      PREVIEW ? '' : group('Spotify',
         h('button', { type: 'button', class: 'field nav', onclick: () => { p.close(); openSpotify(app); } },
           h('span', {}, isSignedIn() ? 'Підключено' : 'Підключити Spotify'), icon('chevron')),
       ),

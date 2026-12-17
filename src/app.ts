@@ -2,7 +2,7 @@ import { cacheKey, findLyrics } from './core/lrclib';
 import { buildCues, isLrc, parseLrc, stripLrc } from './core/lrc';
 import { db, findOwn } from './core/db';
 import { songKey } from './core/names';
-import { settings } from './core/settings';
+import { PREVIEW, settings } from './core/settings';
 import { LocalSource, isAudioFile, isLyricsFile } from './sources/local';
 import { ManualSource } from './sources/manual';
 import { SpotifySource, type SpotifyStatus } from './sources/spotify';
@@ -337,6 +337,7 @@ export class App {
     // Текст без часу час від часу шукаємо знову: могли додати синхронізований.
     const stale = cached && !cached.synced && !cached.instrumental && Date.now() - cached.savedAt > 7 * 864e5;
     if (cached && !stale) return cached;
+    if (PREVIEW) return embedded ?? cached ?? null;
     try {
       const found = await findLyrics(track, signal);
       if (found) {
@@ -396,7 +397,9 @@ export class App {
       case 'loading':
         return this.showMessage(h('div', { class: 'loading', role: 'status', 'aria-label': 'Шукаю текст' }, h('i'), h('i'), h('i')));
       case 'none':
-        return this.showMessage(box('Тексту поки немає', 'У базі LRCLIB цієї пісні не знайшлося. Спробуй іншу назву або встав слова сам.', find(), add()));
+        return this.showMessage(PREVIEW
+          ? box('Тексту поки немає', 'У попередньому перегляді пошук вимкнено, але можна додати свій.', add())
+          : box('Тексту поки немає', 'У базі LRCLIB цієї пісні не знайшлося. Спробуй іншу назву або встав слова сам.', find(), add()));
       case 'instrumental':
         return this.showMessage(box('Музика без слів', 'Ця пісня позначена як інструментальна.', add()));
       case 'offline':
@@ -553,18 +556,20 @@ export class App {
         iconButton('settings', 'Налаштування', () => dialogs.openSettings(this))),
       h('p', { class: 'home-lead' }, 'Слова пісні на весь екран, рядок за рядком.'),
       h('div', { class: 'cards' },
-        live
+        PREVIEW
+          ? h('p', { class: 'home-tip' }, 'Це попередній перегляд. Тут працюють приклад, свої файли й тексти; Spotify і пошук запрацюють після публікації сайту.')
+          : live
           ? card('wave', live.title, `${live.artists.join(', ')} · зараз у Spotify`, () => this.use(s), 'live')
           : card('wave', s.status.kind === 'off' || s.status.kind === 'signin' ? 'Підключити Spotify' : 'Spotify', sp[s.status.kind], () => dialogs.openSpotify(this)),
         localTrack
           ? card('file', localTrack.title, 'Повернутися до своїх файлів', () => this.use(this.local), 'live')
           : null,
         card('file', 'Відкрити свою музику', 'Файли з телефона чи комп’ютера, можна кілька одразу.', () => void this.openFiles()),
-        card('search', 'Знайти пісню', 'За назвою й виконавцем, якщо музика грає деінде.', () => dialogs.openSearch(this, false)),
+        PREVIEW ? null : card('search', 'Знайти пісню', 'За назвою й виконавцем, якщо музика грає деінде.', () => dialogs.openSearch(this, false)),
         card('book', 'Мої тексти', 'Додані вручну й синхронізовані тобою.', () => dialogs.openLibrary(this)),
       ),
       h('button', { type: 'button', class: 'link', onclick: () => this.openDemo() }, 'Подивитися, як це виглядає'),
-      isIos && !isStandalone() ? h('p', { class: 'home-tip' }, 'Щоб відкривати на весь екран: «Поділитися» → «На початковий екран».') : '',
+      !PREVIEW && isIos && !isStandalone() ? h('p', { class: 'home-tip' }, 'Щоб відкривати на весь екран: «Поділитися» → «На початковий екран».') : '',
     );
   }
 

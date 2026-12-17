@@ -1,5 +1,6 @@
 import './styles/app.css';
 import { App } from './app';
+import { PREVIEW } from './core/settings';
 import { handleReturn } from './sources/spotify-auth';
 import { showReturnLink } from './ui/dialogs';
 import { toast } from './ui/panels';
@@ -14,7 +15,7 @@ void handleReturn().then((r) => {
   else if (r.kind === 'elsewhere') showReturnLink(r.link);
 });
 
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+if ('serviceWorker' in navigator && import.meta.env.PROD && !PREVIEW) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { updateViaCache: 'none' }).catch((e) => console.warn('Офлайн-режим недоступний', e));
   });
@@ -29,4 +30,4 @@ vv?.addEventListener('resize', fitKeyboard);
 vv?.addEventListener('scroll', fitKeyboard);
 
 // Просимо браузер не чистити збережені тексти, коли бракує місця.
-void navigator.storage?.persist?.();
+void navigator.storage?.persist?.().catch(() => {});
