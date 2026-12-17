@@ -252,6 +252,15 @@ export class App {
     this.bar.disabled = !c.seek;
     this.scrub.hidden = !show.showProgress || idle || !this.active?.state().duration;
     this.transport.classList.toggle('empty', this.buttons.hidden && this.scrub.hidden);
+    const keep = {
+      buttons: show.keepButtons && !this.buttons.hidden,
+      progress: show.keepProgress && !this.scrub.hidden,
+      meta: show.keepMeta && (show.showCover || show.showMeta),
+      tools: show.keepTools,
+    };
+    const has = this.player.classList;
+    for (const [k, v] of Object.entries(keep)) has.toggle(`keep-${k}`, v);
+    has.toggle('keep-bar', keep.buttons || keep.progress);
     this.lyrics.canSeek = c.seek;
     this.btnQueue.hidden = this.active !== this.local;
   }
@@ -635,6 +644,8 @@ export class App {
     });
     this.player.addEventListener('pointerdown', (e) => {
       this.wasIdle = this.root.classList.contains('idle');
+      // Те, що лишилося на видноті, працює з першого дотику й нічого не зсуває під пальцем.
+      if (this.wasIdle && e.pointerType !== 'mouse' && this.isKept(e.target as Element)) return;
       // Перший дотик по схованій кнопці лише показує керування.
       if (this.wasIdle && e.pointerType !== 'mouse') this.swallow = performance.now();
       this.showControls();
@@ -650,6 +661,12 @@ export class App {
       true,
     );
   }
+
+  private isKept(t: Element): boolean {
+    const s = settings.value;
+    return !!((s.keepButtons && t.closest('.buttons')) || (s.keepProgress && t.closest('.scrub')) || (s.keepTools && t.closest('.pill')));
+  }
+
   private wasIdle = false;
   private swallow = -1e9;
 

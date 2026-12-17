@@ -348,6 +348,26 @@ test.describe('вигляд', () => {
     });
   }
 
+  for (const mode of ['text', 'cover']) {
+    test(`кнопки, смужка часу й верх лишаються окремо, ${mode}`, async ({ page }) => {
+      await open(page, { position: 21, settings: { mode, hideAfter: 1 } });
+      await expect(line(page)).toBeVisible({ timeout: 8000 });
+      const parts = { keepButtons: '.buttons', keepProgress: '.scrub', keepTools: '.tools', ...(mode === 'text' ? { keepMeta: '.meta' } : {}) };
+      const seen = (sel: string) => page.locator(sel).evaluate((e) => {
+        let o = 1;
+        for (let n: Element | null = e; n; n = n.parentElement) o *= Number(getComputedStyle(n).opacity);
+        return o;
+      });
+      for (const keep of [[], ...Object.keys(parts).map((k) => [k]), ['keepButtons', 'keepProgress']]) {
+        await page.evaluate((s) => localStorage.setItem('spivnyk.settings', JSON.stringify(s)), { mode, hideAfter: 1, ...Object.fromEntries(keep.map((k) => [k, true])) });
+        await page.reload();
+        await expect(line(page)).toBeVisible({ timeout: 8000 });
+        await expect(page.locator('#app')).toHaveClass(/idle/, { timeout: 7000 });
+        for (const [k, sel] of Object.entries(parts)) await expect.poll(() => seen(sel), { message: `${sel} при ${keep}` }).toBe(keep.includes(k) ? 1 : 0);
+      }
+    });
+  }
+
   test('керування ховається й повертається, жест міняє режим', async ({ page }) => {
     await open(page, { position: 21, settings: { mode: 'text' } });
     await expect(line(page)).toBeVisible({ timeout: 8000 });

@@ -64,6 +64,11 @@ interface Flags {
   dots: boolean;
   tapSeek: boolean;
   timeLeft: boolean;
+  /** Лишаються на екрані, коли решту керування сховано. */
+  keepButtons: boolean;
+  keepProgress: boolean;
+  keepMeta: boolean;
+  keepTools: boolean;
   awake: boolean;
   calm: boolean;
   solid: boolean;
@@ -78,7 +83,7 @@ export type Settings = Choices & Numbers & Flags & Colors;
 export type Key = keyof Settings;
 
 /** Не входить у стилі: стосується пристрою та звичок, а не вигляду. */
-const PERSONAL = ['latency', 'calm', 'solid', 'awake', 'swipe', 'tapSeek', 'hideAfter', 'timeLeft', 'split', 'lead', 'buttons'] as const satisfies readonly Key[];
+const PERSONAL = ['latency', 'calm', 'solid', 'awake', 'swipe', 'tapSeek', 'hideAfter', 'keepButtons', 'keepProgress', 'keepMeta', 'keepTools', 'timeLeft', 'split', 'lead', 'buttons'] as const satisfies readonly Key[];
 /** Те, що може відрізнятися для вертикального й горизонтального положення. */
 export const PLACE = [
   'mode', 'side', 'stack', 'shape', 'coverSize', 'metaSize', 'metaAlign', 'showCover', 'showMeta', 'showAlbum', 'showButtons', 'showProgress',
@@ -94,7 +99,7 @@ export function defaults(): Settings {
     align: 'left', font: 'system', size: 1, weight: 700, spacing: 1, lineHeight: 1.15, tracking: -0.02, caps: false,
     color: 'white', colorOwn: '#ffd9a0', neighbors: 5, hidePast: false, dim: 0.45, blur: 1, grow: 0.05, glow: 1, shadow: 0, dots: true, motion: 1, lead: 150,
     bgStyle: 'flow', bgOwn: '#1d3b4a', bgSpeed: 1, bgBlur: 0.6, bgBrightness: 0.6, bgColors: 1, bgZoom: 1, bgVignette: 1,
-    buttons: 1, glass: 0.4, hideAfter: 4, swipe: 'mode', tapSeek: true, timeLeft: false, awake: true,
+    buttons: 1, glass: 0.4, hideAfter: 4, keepButtons: false, keepProgress: false, keepMeta: false, keepTools: false, swipe: 'mode', tapSeek: true, timeLeft: false, awake: true,
     latency: 0, calm: false, solid: false, split: false,
   };
 }

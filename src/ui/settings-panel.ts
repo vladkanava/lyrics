@@ -15,11 +15,11 @@ const TABS: [Tab, string][] = [
 ];
 /** Що повертає до типового кнопка внизу вкладки. */
 const OF_TAB: Partial<Record<Tab, Key[]>> = {
-  layout: ['mode', 'side', 'stack', 'shape', 'coverSize', 'metaSize', 'metaAlign', 'showCover', 'showMeta', 'showAlbum', 'showButtons', 'showProgress', 'margins', 'textWidth', 'anchor'],
+  layout: ['mode', 'side', 'stack', 'shape', 'coverSize', 'metaSize', 'metaAlign', 'showCover', 'showMeta', 'showAlbum', 'showButtons', 'showProgress', 'margins', 'textWidth', 'anchor', 'hideAfter', 'keepButtons', 'keepProgress', 'keepMeta', 'keepTools'],
   text: ['align', 'font', 'size', 'weight', 'lineHeight', 'tracking', 'caps', 'color', 'colorOwn', 'glow', 'shadow'],
   lines: ['neighbors', 'hidePast', 'spacing', 'dim', 'blur', 'grow', 'dots', 'motion', 'lead'],
   back: ['bgStyle', 'bgOwn', 'bgSpeed', 'bgBlur', 'bgBrightness', 'bgColors', 'bgZoom', 'bgVignette'],
-  control: ['buttons', 'glass', 'solid', 'calm', 'hideAfter', 'swipe', 'tapSeek', 'timeLeft', 'awake'],
+  control: ['buttons', 'glass', 'solid', 'calm', 'swipe', 'tapSeek', 'timeLeft', 'awake'],
 };
 
 type Numeric = keyof typeof RANGES;
@@ -71,7 +71,7 @@ export function openSettings(app: App): void {
           when((s) => covered(s) && !wide, flag('stack', 'Велика обкладинка над назвою')),
           flag('split', 'Окремо для горизонтального'),
         ),
-        when((s) => s.split, note(`Зараз змінюєш ${wide ? 'горизонтальне' : 'вертикальне'} положення. Поверни екран, щоб налаштувати друге. Спільними лишаються шрифт, кольори й тло.`)),
+        when((s) => s.split, note(`Зараз змінюєш ${wide ? 'горизонтальне' : 'вертикальне'} положення. Поверни екран, щоб налаштувати друге. Спільними лишаються шрифт, кольори, тло й приховування.`)),
         group('Обкладинка й підписи',
           choice('shape', 'Форма обкладинки', [['square', 'Квадрат'], ['round', 'Заокруглена'], ['circle', 'Коло'], ['vinyl', 'Платівка']]),
           when(covered, num('coverSize', 'Розмір обкладинки')),
@@ -84,6 +84,13 @@ export function openSettings(app: App): void {
           when((s) => covered(s) && s.showMeta, flag('showAlbum', 'Альбом')),
           flag('showButtons', 'Кнопки програвача'),
           flag('showProgress', 'Смужка часу'),
+        ),
+        group('Коли пісня грає',
+          num('hideAfter', 'Ховати керування через', (v) => (v ? `${v} с` : 'Не ховати')),
+          when((s) => s.hideAfter > 0 && s.showButtons, flag('keepButtons', 'Не ховати кнопки програвача')),
+          when((s) => s.hideAfter > 0 && s.showProgress, flag('keepProgress', 'Не ховати смужку часу')),
+          when((s) => s.hideAfter > 0 && !covered(s) && (s.showCover || s.showMeta), flag('keepMeta', 'Не ховати обкладинку й назву')),
+          when((s) => s.hideAfter > 0, flag('keepTools', 'Не ховати кнопки вгорі')),
         ),
         group('Місце для тексту',
           num('anchor', 'Висота поточного рядка', (v) => (v < 0.3 ? 'Вгорі' : v > 0.62 ? 'Внизу' : `${Math.round(v * 100)} %`)),
@@ -142,7 +149,6 @@ export function openSettings(app: App): void {
     control: () => [
       group('Кнопки й панелі',
         num('buttons', 'Розмір кнопок'),
-        num('hideAfter', 'Ховати кнопки через', (v) => (v ? `${v} с` : 'Не ховати')),
         num('glass', 'Щільність скла'),
         flag('solid', 'Непрозорі панелі'),
         flag('timeLeft', 'Показувати, скільки лишилося'),
