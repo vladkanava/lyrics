@@ -512,6 +512,8 @@ export class App {
     p.side = s.side;
     p.shape = s.shape;
     p.meta = s.metaAlign;
+    p.btns = s.btnAlign;
+    p.v = s.vAlign;
     const has = this.player.classList;
     has.toggle('stack', s.stack);
     has.toggle('no-cover', !s.showCover);

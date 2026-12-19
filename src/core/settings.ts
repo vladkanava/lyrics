@@ -6,7 +6,9 @@ export const CHOICES = {
   mode: ['cover', 'text'],
   side: ['start', 'end'],
   shape: ['square', 'round', 'circle', 'vinyl'],
-  metaAlign: ['left', 'center'],
+  metaAlign: ['left', 'center', 'right'],
+  btnAlign: ['left', 'center', 'right'],
+  vAlign: ['top', 'center', 'bottom'],
   align: ['left', 'center', 'right'],
   font: ['system', 'rounded', 'serif', 'mono', 'own'],
   color: ['white', 'cover', 'own'],
@@ -86,14 +88,14 @@ export type Key = keyof Settings;
 const PERSONAL = ['latency', 'calm', 'solid', 'awake', 'swipe', 'tapSeek', 'hideAfter', 'keepButtons', 'keepProgress', 'keepMeta', 'keepTools', 'timeLeft', 'split', 'lead', 'buttons'] as const satisfies readonly Key[];
 /** Те, що може відрізнятися для вертикального й горизонтального положення. */
 export const PLACE = [
-  'mode', 'side', 'stack', 'shape', 'coverSize', 'metaSize', 'metaAlign', 'showCover', 'showMeta', 'showAlbum', 'showButtons', 'showProgress',
+  'mode', 'side', 'stack', 'shape', 'coverSize', 'metaSize', 'metaAlign', 'btnAlign', 'vAlign', 'showCover', 'showMeta', 'showAlbum', 'showButtons', 'showProgress',
   'margins', 'textWidth', 'anchor', 'align', 'size', 'spacing', 'lineHeight', 'neighbors',
 ] as const satisfies readonly Key[];
 
 export function defaults(): Settings {
   const phone = typeof screen !== 'undefined' && Math.min(screen.width, screen.height) < 600;
   return {
-    mode: phone ? 'text' : 'cover', side: 'start', stack: false, shape: 'round', coverSize: 1, metaSize: 1, metaAlign: 'left',
+    mode: phone ? 'text' : 'cover', side: 'start', stack: false, shape: 'round', coverSize: 1, metaSize: 1, metaAlign: 'left', btnAlign: 'center', vAlign: 'center',
     showCover: true, showMeta: true, showAlbum: true, showButtons: true, showProgress: true,
     margins: 1, textWidth: 1, anchor: 0.42,
     align: 'left', font: 'system', size: 1, weight: 700, spacing: 1, lineHeight: 1.15, tracking: -0.02, caps: false,

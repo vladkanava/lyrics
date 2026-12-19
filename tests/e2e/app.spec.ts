@@ -455,7 +455,7 @@ test.describe('вигляд', () => {
     await page.getByRole('switch', { name: 'Окремо для горизонтального' }).click();
     await page.setViewportSize({ width: 956, height: 440 });
     await page.getByRole('radio', { name: 'Обкладинка + текст' }).click();
-    await page.getByRole('radio', { name: 'Праворуч' }).click();
+    await page.getByRole('radiogroup', { name: 'Де обкладинка' }).getByRole('radio', { name: 'Праворуч' }).click();
     const box = async (s: string) => (await page.locator(s).first().boundingBox())!;
     await expect.poll(async () => (await box('.cover')).x).toBeGreaterThan(478);
     await page.setViewportSize({ width: 440, height: 956 });
@@ -472,6 +472,8 @@ test.describe('вигляд', () => {
       const cases: object[] = [];
       for (const side of ['start', 'end']) for (const stack of [false, true]) for (const coverSize of [0.4, 1.6])
         cases.push({ mode: 'cover', side, stack, coverSize, metaSize: coverSize, buttons: coverSize > 1 ? 1.3 : 0.8 });
+      for (const vAlign of ['top', 'bottom']) for (const metaAlign of ['center', 'right'])
+        cases.push({ mode: 'cover', vAlign, metaAlign, btnAlign: metaAlign, coverSize: 1.6, metaSize: 1.6, buttons: 1.3 }, { mode: 'cover', vAlign, metaAlign, btnAlign: 'left', showProgress: false, stack: true });
       cases.push({ mode: 'cover', showCover: false }, { mode: 'cover', showMeta: false, showButtons: false }, { mode: 'cover', showCover: false, showMeta: false, showButtons: false, showProgress: false });
       cases.push({ mode: 'text', showCover: false }, { mode: 'text', showButtons: false, showProgress: false }, { mode: 'text', showCover: false, showMeta: false, showButtons: false, showProgress: false }, { mode: 'text', showCover: false, showMeta: false, buttons: 1.3 });
       for (const look of cases) {

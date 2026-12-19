@@ -159,7 +159,7 @@ input[type='range']::-moz-range-track { height: 6px; border-radius: 3px; backgro
 /* Обкладинка зліва, текст справа. */
 @media (min-aspect-ratio: 1/1) {
   [data-mode='cover'].player {
-    --xm: max(0px, (var(--meta-size) - 1) * 170px); --xb: max(0px, (var(--ui) - 1) * 80px); --rest: calc(250px + var(--xm) + var(--xb)); --side: min(min(36vw, 100vh - 250px, 620px) * var(--cover-size), 100vh - var(--rest), 46vw);
+    --xm: max(0px, (var(--meta-size) - 1) * 170px); --xb: max(0px, (var(--ui) - 1) * 80px); --rest: calc(var(--xv, 0px) + 250px + var(--xm) + var(--xb)); --side: min(min(36vw, 100vh - 250px, 620px) * var(--cover-size), 100vh - var(--rest), 46vw);
     --fs: calc(clamp(25px, 2.6vh + 2vw, 112px) * var(--text-size));
     grid-template-rows: 1fr auto auto auto 1fr;
   }
@@ -174,7 +174,7 @@ input[type='range']::-moz-range-track { height: 6px; border-radius: 3px; backgro
 /* Невисокий горизонтальний телефон. */
 @media (min-aspect-ratio: 1/1) and (max-height: 500px) {
   .player { --pad: calc(34px * var(--margins)); }
-  [data-mode='cover'].player { --xm: max(0px, (var(--meta-size) - 1) * 90px); --rest: calc(206px + var(--xm) + var(--xb)); --side: min(min(32vw, 100vh - 206px) * var(--cover-size), 100vh - var(--rest), 42vw); }
+  [data-mode='cover'].player { --xm: max(0px, (var(--meta-size) - 1) * 90px); --rest: calc(var(--xv, 0px) + 206px + var(--xm) + var(--xb)); --side: min(min(32vw, 100vh - 206px) * var(--cover-size), 100vh - var(--rest), 42vw); }
   [data-mode='cover'] .title { font-size: calc(18px * var(--meta-size)); -webkit-line-clamp: 1; }
   [data-mode='cover'] .artist { font-size: calc(15px * var(--meta-size)); }
   [data-mode='cover'] .album { font-size: calc(13px * var(--meta-size)); }
@@ -206,6 +206,12 @@ input[type='range']::-moz-range-track { height: 6px; border-radius: 3px; backgro
 
 .no-cover .cover, .no-meta .meta, .no-album .album { display: none; }
 [data-mode='cover'][data-meta='center'] .meta { text-align: center; }
+[data-mode='cover'][data-meta='right'] .meta { text-align: right; }
+[data-mode='cover'][data-btns='left'] .buttons { justify-content: flex-start; }
+[data-mode='cover'][data-btns='right'] .buttons { justify-content: flex-end; }
+/* Без смужки часу кнопки стоять самі, тож їх можна посунути й вертикально. */
+[data-mode='cover'].no-progress[data-btns='center'] .transport { justify-content: center; }
+[data-mode='cover'].no-progress[data-btns='right'] .transport { justify-content: flex-end; }
 
 /* Телефон вертикально. */
 @media (max-aspect-ratio: 1/1) {
@@ -218,6 +224,7 @@ input[type='range']::-moz-range-track { height: 6px; border-radius: 3px; backgro
   [data-mode='cover'].stack .stage { grid-area: 3 / 1; }
   [data-mode='cover'].stack .transport { grid-area: 4 / 1; }
   [data-mode='cover'].stack[data-meta='center'] .cover { justify-self: center; margin-left: 0; }
+  [data-mode='cover'].stack[data-meta='right'] .cover { justify-self: end; margin-left: 0; margin-right: calc(var(--sr) + var(--pad)); }
 
   [data-mode='cover'][data-side='end'] { grid-template: 1fr auto auto / auto 1fr; }
   [data-mode='cover'][data-side='end'] .stage { grid-area: 1 / 1 / 2 / 3; margin-top: calc(var(--st) + 56px); }
@@ -238,18 +245,23 @@ input[type='range']::-moz-range-track { height: 6px; border-radius: 3px; backgro
   [data-mode='cover'][data-side='end'] .stage { grid-area: 1 / 1 / 6 / 2; margin: 0 clamp(12px, 2vw, 50px) 0 0; }
   [data-mode='cover'][data-side='end'] .tools { flex-direction: row-reverse; }
   [data-mode='cover'][data-meta='center'] .cover { justify-self: center; }
-  [data-mode='cover'].no-meta { --rest: calc(170px + var(--xb)); }
-  [data-mode='cover'].no-buttons { --rest: calc(190px + var(--xm)); }
-  [data-mode='cover'].no-buttons.no-progress { --rest: calc(140px + var(--xm)); }
-  [data-mode='cover'].no-meta.no-buttons.no-progress { --rest: 60px; }
+  [data-mode='cover'][data-meta='right'] .cover { justify-self: end; }
+  [data-mode='cover'][data-v='top'].player { --xv: 56px; grid-template-rows: calc(var(--st) + 66px) auto auto auto 1fr; }
+  [data-mode='cover'][data-v='bottom'].player { --xv: 20px; grid-template-rows: 1fr auto auto auto calc(var(--sb) + 30px); }
+  [data-mode='cover'].no-meta { --rest: calc(var(--xv, 0px) + 170px + var(--xb)); }
+  [data-mode='cover'].no-buttons { --rest: calc(var(--xv, 0px) + 190px + var(--xm)); }
+  [data-mode='cover'].no-buttons.no-progress { --rest: calc(var(--xv, 0px) + 140px + var(--xm)); }
+  [data-mode='cover'].no-meta.no-buttons.no-progress { --rest: calc(60px + var(--xv, 0px)); }
   [data-mode='cover'].no-cover.no-meta:has(.transport.empty) { grid-template-columns: var(--edge) 0 1fr; }
   [data-mode='cover'].no-cover.no-meta:has(.transport.empty) .stage { grid-area: 1 / 1 / 6 / 4; margin: 0; }
 }
 @media (min-aspect-ratio: 1/1) and (max-height: 500px) {
   [data-mode='cover'].player { --edge: calc(var(--sl) + 40px + var(--pad)); --col: 236px; }
   [data-mode='cover'][data-side='end'].player { --edge: calc(var(--sr) + 40px + var(--pad)); }
+  [data-mode='cover'][data-v='top'].player { --xv: 46px; grid-template-rows: calc(var(--st) + 56px) auto auto auto 1fr; }
+  [data-mode='cover'][data-v='bottom'].player { --xv: 10px; grid-template-rows: 1fr auto auto auto calc(var(--sb) + 16px); }
   [data-mode='cover'].player .icon-btn.main { width: calc(46px * var(--ui)); height: calc(46px * var(--ui)); }
-  [data-mode='cover'].no-buttons.no-progress { --rest: calc(104px + var(--xm)); }
+  [data-mode='cover'].no-buttons.no-progress { --rest: calc(var(--xv, 0px) + 104px + var(--xm)); }
   [data-mode='cover'].no-meta.no-buttons.no-progress { --rest: 48px; }
 }
 

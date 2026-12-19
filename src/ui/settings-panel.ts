@@ -15,7 +15,7 @@ const TABS: [Tab, string][] = [
 ];
 /** Що повертає до типового кнопка внизу вкладки. */
 const OF_TAB: Partial<Record<Tab, Key[]>> = {
-  layout: ['mode', 'side', 'stack', 'shape', 'coverSize', 'metaSize', 'metaAlign', 'showCover', 'showMeta', 'showAlbum', 'showButtons', 'showProgress', 'margins', 'textWidth', 'anchor', 'hideAfter', 'keepButtons', 'keepProgress', 'keepMeta', 'keepTools'],
+  layout: ['mode', 'side', 'stack', 'shape', 'coverSize', 'metaSize', 'metaAlign', 'btnAlign', 'vAlign', 'showCover', 'showMeta', 'showAlbum', 'showButtons', 'showProgress', 'margins', 'textWidth', 'anchor', 'hideAfter', 'keepButtons', 'keepProgress', 'keepMeta', 'keepTools'],
   text: ['align', 'font', 'size', 'weight', 'lineHeight', 'tracking', 'caps', 'color', 'colorOwn', 'glow', 'shadow'],
   lines: ['neighbors', 'hidePast', 'spacing', 'dim', 'blur', 'grow', 'dots', 'motion', 'lead'],
   back: ['bgStyle', 'bgOwn', 'bgSpeed', 'bgBlur', 'bgBrightness', 'bgColors', 'bgZoom', 'bgVignette'],
@@ -76,7 +76,9 @@ export function openSettings(app: App): void {
           choice('shape', 'Форма обкладинки', [['square', 'Квадрат'], ['round', 'Заокруглена'], ['circle', 'Коло'], ['vinyl', 'Платівка']]),
           when(covered, num('coverSize', 'Розмір обкладинки')),
           when(covered, num('metaSize', 'Розмір назви')),
-          when(covered, choice('metaAlign', 'Назва й виконавець', [['left', 'Ліворуч'], ['center', 'По центру']])),
+          when(covered, choice('metaAlign', 'Обкладинка й назва', [['left', 'Ліворуч'], ['center', 'По центру'], ['right', 'Праворуч']])),
+          when((s) => covered(s) && s.showButtons, choice('btnAlign', 'Кнопки програвача', [['left', 'Ліворуч'], ['center', 'По центру'], ['right', 'Праворуч']])),
+          when((s) => covered(s) && wide, choice('vAlign', 'Висота обкладинки на екрані', [['top', 'Вгорі'], ['center', 'По центру'], ['bottom', 'Внизу']])),
         ),
         group('Що показувати',
           flag('showCover', 'Обкладинка'),
