@@ -60,6 +60,13 @@ export function audit() {
         out.push(`обрізано (${c.scrollWidth}/${c.clientWidth}, ${c.scrollHeight}/${c.clientHeight}): ${name(c)}`);
       }
     }
+    // Текст, який накрила кнопка.
+    if (!e.closest('.lyrics, .toasts, .times, button, a, label')) {
+      range.selectNodeContents(n);
+      for (const r of range.getClientRects())
+        for (const [b, q] of hits)
+          if (!b.contains(e) && !scroller(e) && !scroller(b) && Math.min(r.right, q.right) - Math.max(r.left, q.left) > 3 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 5) out.push(`${name(b)} накриває ${name(e)}`);
+    }
     if (e.closest('code')) continue;
     for (const m of n.data.matchAll(/[\p{L}\p{N}’'ʼ]+/gu)) {
       // Частина слова після м’якого переносу: це складовий перенос зі знаком «-», а не обрив.

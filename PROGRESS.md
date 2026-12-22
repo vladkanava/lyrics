@@ -6,9 +6,9 @@
 
 - [x] Етап 1: верстка виправлена, `scripts/screens.mjs` без зауважень на 11 розмірах.
 - [x] Етап 4: код нових налаштувань і пресетів написано.
-- [ ] Етап 2: `tests/e2e/settings.spec.ts`, `presets.spec.ts` написано; потрібні ще `states.spec.ts` (стани Spotify) і TESTING.md.
-- [ ] Етап 3: `design/home-variants.html`.
-- [ ] Етап 5: повний прогін, перегляд скриншотів, README, DECISIONS, звіт.
+- [x] Етап 2: `settings`, `presets`, `states`, `more` і TESTING.md.
+- [x] Етап 3: `design/home-variants.html`, `scripts/variants.mjs` без зауважень.
+- [ ] Етап 5: скриншоти переглянуто, README і DECISIONS оновлено; лишилися останній повний прогін після правок бокової панелі, результат WebKit у GitHub Actions і звіт.
 
 
 Ch — Playwright у Chromium (1920×1080 і 440×956), WK — WebKitGTK 2.52 (`tests/webkit/run.mjs`), Ю — юніт-тести, О — переглянуто знімки екрана.
