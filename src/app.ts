@@ -578,6 +578,11 @@ export class App {
         fitMeta();
       }
     }
+    if (cover && !wide) {
+      // Велика обкладинка поступається місцем, щоб рядкам лишилося хоч 150 px.
+      const taken = top + this.meta.offsetHeight + this.transport.offsetHeight;
+      this.player.style.setProperty('--free', `${Math.max(56, H - taken - 170)}px`);
+    }
     const bar = this.transport.classList.contains('empty') && !s.showMeta && !s.showCover ? 0 : this.transport.offsetHeight + 12;
     const up = s.ctl === 'top';
     // Краї, під якими рядки тануть, щоб не заїжджати під кнопки.
