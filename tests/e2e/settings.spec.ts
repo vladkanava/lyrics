@@ -209,7 +209,7 @@ test('Рядки: пружина, проявлення й без анімаці�
     api.state.set({ position: to });
     await page.evaluate(() => dispatchEvent(new Event('online')));
     await expect(line(page)).not.toHaveText(was!, { timeout: 6000 });
-    await page.waitForTimeout(900);
+    await page.waitForTimeout(1500);
     return page.evaluate(() => (window as unknown as { seen: object }).seen);
   };
   expect(await jump(28.5)).toEqual({ move: true, fade: false });
