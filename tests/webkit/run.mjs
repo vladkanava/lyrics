@@ -7,13 +7,14 @@ import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
+import { audit } from '../e2e/audit.mjs';
 import { FakeSpotify, lrclib, SONGS } from '../e2e/mocks.mjs';
 
 const PORT = 4199;
 const DRIVER = 4201;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 let spotify = new FakeSpotify();
-const local = (s) => ({ ...s, album: { ...s.album, images: s.album.images.map((i) => ({ ...i, url: i.url.replace('https://i.scdn.co/image', `http://127.0.0.1:${PORT}/img`) })) } });
+const local = (s) => (!s.album ? s : { ...s, album: { ...s.album, images: s.album.images.map((i) => ({ ...i, url: i.url.replace('https://i.scdn.co/image', `http://127.0.0.1:${PORT}/img`) })) } });
 const songs = Object.fromEntries(Object.entries(SONGS).map(([k, v]) => [k, local(v)]));
 
 // Запити до Spotify і LRCLIB зі сторінки перенаправляємо на цей сервер.
@@ -30,6 +31,7 @@ const server = createServer((req, res) => {
     res.writeHead(status, { 'content-type': type, 'access-control-allow-origin': '*', 'cache-control': 'no-store', ...headers });
     res.end(body);
   };
+  if (u.pathname === '/frame') return send(200, `<body style="margin:0"><iframe src="/lyrics/" style="border:0;width:${Number(u.searchParams.get('w'))}px;height:${Number(u.searchParams.get('h'))}px"></iframe>`, 'text/html');
   if (u.pathname === '/mock') {
     const target = u.searchParams.get('u');
     const r = target.includes('lrclib') ? lrclib(target) : target.includes('accounts') ? { status: 200, json: { access_token: 'x', refresh_token: 'y', expires_in: 3600 } } : spotify.handle(u.searchParams.get('m'), target);
@@ -59,8 +61,14 @@ const wd = async (method, path, body) => {
 const session = await wd('POST', '/session', { capabilities: { alwaysMatch: { 'webkitgtk:browserOptions': { binary: '/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser', args: ['--automation'] } } } });
 const S = `/session/${session.sessionId}`;
 const js = (script, ...args) => wd('POST', `${S}/execute/sync`, { script, args });
-const go = (url = `http://127.0.0.1:${PORT}/lyrics/`) => wd('POST', `${S}/url`, { url });
+/** Вікно WebKitGTK не буває вужчим за 447 px, тому вузькі екрани відкриваємо у рамці потрібного розміру. */
+let frame = null;
+const go = async (url = `http://127.0.0.1:${PORT}/lyrics/`) => {
+  await wd('POST', `${S}/url`, { url: frame ? `http://127.0.0.1:${PORT}/frame?w=${frame[0]}&h=${frame[1]}` : url });
+  if (frame) await wd('POST', `${S}/frame`, { id: 0 });
+};
 const size = async (w, h) => {
+  await wd('POST', `${S}/frame`, { id: null });
   await wd('POST', `${S}/window/rect`, { x: 0, y: 0, width: w, height: h });
   const [iw, ih] = await js('return [innerWidth, innerHeight]');
   await wd('POST', `${S}/window/rect`, { x: 0, y: 0, width: w + (w - iw), height: h + (h - ih) });
@@ -119,7 +127,8 @@ try {
     // Час зміни рядка записує сама сторінка: WebDriver тут повільний.
     const at = await js("return window.__changes.find(c=>c[1]==='І воно починає шуміти')[0]");
     const late = spotify.position + (at - spotify.at) / 1000 - 24;
-    console.log(`  похибка ${(late * 1000).toFixed(0)} мс, кадрів за секунду: ${(await js("return window.__frames.length/(window.__frames.at(-1)-window.__frames[0])*1000")).toFixed(0)}`);
+    const fps = await js("return window.__frames.length/(window.__frames.at(-1)-window.__frames[0])*1000");
+    console.log(`  похибка ${(late * 1000).toFixed(0)} мс, кадрів за секунду: ${fps?.toFixed(0) ?? 'не виміряно'}`);
     ok(Math.abs(late) < 0.4, `похибка ${late.toFixed(2)} с`);
     spotify.set({ position: 40.3 });
     await until('перемотка', async () => (await on()) === 'Він приходить завжди без стуку', 5000);
@@ -151,7 +160,49 @@ try {
       });
     }
   }
+  // Та сама перевірка верстки, що й у Chromium, але в WebKit.
+  for (const [w, hgt] of [[320, 568], [568, 320], [375, 667], [667, 375], [393, 852], [852, 393], [440, 956], [956, 440], [820, 1180], [1180, 820], [1440, 900]]) {
+    await test(`верстка ${w}×${hgt}`, async () => {
+      frame = w < 450 ? [w, hgt] : null;
+      await size(Math.max(w, 460), hgt);
+      const bad = [];
+      for (const look of [{ mode: 'cover' }, { mode: 'text' }, { mode: 'cover', size: 2.5 }, { mode: 'text', size: 2.5, ctl: 'top', btnStyle: 'solid' }, { mode: 'cover', ctl: 'top', size: 0.5 }]) {
+        await start({ hideAfter: 0, ...look }, songs.long, 5);
+        await until('рядок', on);
+        await sleep(900);
+        const real = await js('return [innerWidth, innerHeight]');
+        ok(real[0] === w && real[1] === hgt, `розмір ${real.join('×')}`);
+        bad.push(...(await js(`return (${audit})()`)).map((x) => `${JSON.stringify(look)} ${x}`));
+        if (!look.size) await shot(`long-${look.mode}-${w}x${hgt}`);
+      }
+      ok(!bad.length, `\n    ${bad.join('\n    ')}`);
+    });
+  }
+  frame = null;
+  await wd('POST', `${S}/frame`, { id: null });
   await size(440, 956);
+  await test('вкладки налаштувань і пресети', async () => {
+    await start({ mode: 'text', hideAfter: 0 });
+    await until('рядок', on);
+    await js("document.querySelector('.tools [aria-label=\"Налаштування\"]').click()");
+    await sleep(900);
+    const bad = [];
+    const n = await js("return document.querySelectorAll('.tabs button').length");
+    for (let i = 0; i < n; i++) {
+      await js("document.querySelectorAll('.tabs button')[arguments[0]].click()", i);
+      await sleep(400);
+      bad.push(...(await js(`return (${audit})()`)).map((x) => `вкладка ${i}: ${x}`));
+      if (i === 3) await shot('tab-back');
+    }
+    await js("document.querySelectorAll('.tabs button')[0].click()");
+    for (const name of ['Захід', 'Плакат', 'Галерея']) {
+      await js("[...document.querySelectorAll('.tile')].find(t=>t.textContent.includes(arguments[0])).click()", name);
+      await sleep(1300);
+      await shot(`preset-${name === 'Захід' ? 1 : name === 'Плакат' ? 2 : 3}`);
+      ok(await js("return [...document.querySelectorAll('.tile')].find(t=>t.textContent.includes(arguments[0])).getAttribute('aria-pressed')==='true'", name), `пресет ${name} не позначено`);
+    }
+    ok(!bad.length, `\n    ${bad.join('\n    ')}`);
+  });
   await test('текст без часу', async () => {
     await start({ mode: 'text' }, songs.plain);
     await until('текст', () => js("return document.querySelectorAll('.plain').length>10"));

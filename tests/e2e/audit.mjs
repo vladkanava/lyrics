@@ -30,7 +30,8 @@ export function audit() {
     const inText = e.matches('a') && e.closest('li, p');
     if (!inText && (r.width < 43.5 || r.height < 43.5)) out.push(`мала зона ${Math.round(r.width)}×${Math.round(r.height)}: ${name(e)}`);
     const sc = scroller(e);
-    if (!e.closest('.tabs') && (r.left < -1 || r.right > W + 1)) out.push(`за межами збоку: ${name(e)}`);
+    const aside = sc && /auto|scroll/.test(getComputedStyle(sc).overflowX) && sc.scrollWidth > sc.clientWidth + 1; // смуга, яку гортають убік
+    if (!aside && (r.left < -1 || r.right > W + 1)) out.push(`за межами збоку: ${name(e)}`);
     if (!sc && (r.top < -1 || r.bottom > H + 1)) out.push(`за межами вгорі чи внизу: ${name(e)}`);
     hits.push([field, r]);
   }

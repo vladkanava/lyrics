@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Співник: 10 варіантів головної</title>
+<style>
+/* ---------- оглядач ---------- */
+:root { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI Variable Display', 'Segoe UI', system-ui, Roboto, sans-serif; --serif: ui-serif, 'New York', Georgia, 'Noto Serif', serif; --round: ui-rounded, 'SF Pro Rounded', -apple-system, system-ui, sans-serif; --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; -webkit-text-size-adjust: 100%; }
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; overflow: hidden; background: #26282b; color: #fff; }
+body { display: flex; flex-direction: column; }
+button, input { font: inherit; color: inherit; background: none; border: 0; padding: 0; border-radius: 0; }
+button { cursor: pointer; text-align: start; touch-action: manipulation; }
+.icon { width: 24px; height: 24px; display: block; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.desk { flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; }
+.frame { position: relative; overflow: hidden; container-type: size; --st: 0px; --sb: 0px; --sl: 0px; --sr: 0px; }
+.phone .frame { border-radius: 52px; box-shadow: 0 0 0 11px #0b0c0d, 0 0 0 12.5px #4a4e53; }
+.phone.tall .frame { width: 393px; height: 852px; --st: 59px; --sb: 34px; }
+.phone.wide .frame { width: 852px; height: 393px; --sl: 59px; --sr: 59px; --sb: 21px; }
+.full .frame { width: 100%; height: 100%; --st: env(safe-area-inset-top, 0px); --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); }
+.bare .frame { --sb: env(safe-area-inset-bottom, 0px); }
+.bar { flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 8px 12px calc(env(safe-area-inset-bottom, 0px) + 8px); background: #17191b; }
+.bar button { min-width: 44px; min-height: 44px; border-radius: 12px; display: grid; place-items: center; padding: 0 12px; font-size: 15px; }
+.bar button:focus-visible, .frame :focus-visible { outline: 3px solid #6cb8ff; outline-offset: 2px; }
+.bar .step { background: #2c3034; font-size: 22px; }
+.bar .about { text-align: center; line-height: 1.3; }
+.bar .about b { display: block; font-size: 16px; }
+.bar .about span { font-size: 14px; color: #b9bfc5; }
+.opts { grid-column: 1 / 4; display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; }
+.opts div { display: flex; background: #24272a; border-radius: 12px; }
+.opts [aria-pressed='true'], .nums [aria-pressed='true'] { background: #fff; color: #17191b; font-weight: 600; }
+.nums button { padding: 0; min-width: 40px; }
+.bare .bar { display: none; }
+@media (max-width: 700px) { .nums { display: none !important; } .bar .about span { font-size: 13px; } }
+@media (max-height: 500px) { .bar { grid-template-columns: auto minmax(0, 1fr) auto auto; padding-block: 4px; } .opts { grid-column: 4; } .nums { display: none !important; } .bar .about span { display: none; } }
+.say { position: absolute; z-index: 9; left: 50%; bottom: calc(var(--sb) + 18px); transform: translate(-50%, 20px); opacity: 0; transition: 0.25s; background: #101214; color: #fff; font: 500 15px/1.3 -apple-system, system-ui, sans-serif; padding: 12px 18px; border-radius: 22px; width: max-content; max-width: calc(100% - 40px); pointer-events: none; }
+.say.on { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------- спільне для варіантів ---------- */
+.v { position: absolute; inset: 0; overflow: hidden auto; scrollbar-width: none; display: flex; flex-direction: column; padding: calc(var(--st) + 16px) calc(var(--sr) + 20px) calc(var(--sb) + 16px) calc(var(--sl) + 20px); line-height: 1.25; }
+.v button { min-height: 44px; }
+.ib { width: 44px; height: 44px; display: grid; place-items: center; flex: none; border-radius: 50%; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: none; }
+.art { display: block; aspect-ratio: 1; overflow: hidden; flex: none; }
+.art svg { width: 100%; height: 100%; display: block; }
+.grow { flex: 1; min-width: 0; }
+@media (prefers-reduced-motion: no-preference) { .v button { transition: transform 0.2s, background 0.2s, opacity 0.35s, color 0.35s; } .v button:active { transform: scale(0.97); } @keyframes turn { to { transform: rotate(1turn); } } }
+
+/* 1. Сцена */
+.v1 { background: radial-gradient(90cqw 60cqh at 85% 12%, #d9542b, transparent 70%), radial-gradient(100cqw 70cqh at 0% 80%, #0d5f73, transparent 72%), #14232b; }
+.v1 .mark { font-weight: 700; font-size: 17px; }
+.v1 .main { margin-block: auto; padding-block: 16px; display: grid; gap: 20px; justify-items: start; }
+.v1 h1 { font-size: clamp(34px, 11.5cqw, 64px); line-height: 1.04; font-weight: 800; letter-spacing: -0.025em; text-wrap: balance; }
+.v1 .song { display: flex; align-items: center; gap: 14px; font-size: 17px; }
+.v1 .song .art { width: 60px; border-radius: 10px; }
+.v1 .song span span { display: block; opacity: 0.8; font-size: 15px; }
+.v1 .go { background: #fff; color: #14232b; border-radius: 26px; min-height: 52px; padding: 0 24px; font-weight: 650; font-size: 17px; }
+.v1 .dock { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); background: rgb(10 20 25 / 0.45); border-radius: 26px; padding: 6px; }
+.v1 .dock button { display: grid; justify-items: center; gap: 4px; padding: 10px 2px; font-size: 13.5px; font-weight: 550; border-radius: 20px; }
+@container (min-aspect-ratio: 1/1) {
+  .v1 { display: grid; grid-template: auto 1fr / 1fr auto; gap: 0 28px; }
+  .v1 .top { grid-column: 1 / 3; }
+  .v1 .main { margin-block: auto; padding: 0; gap: 14px; }
+  .v1 h1 { font-size: clamp(28px, min(6cqw, 13cqh), 76px); }
+  .v1 .dock { grid-template-columns: 1fr; align-self: center; }
+  .v1 .dock button { grid-template-columns: 24px auto; justify-items: start; align-items: center; gap: 12px; padding: 8px 18px 8px 14px; font-size: 16px; }
+}
+
+/* 2. Нотний зошит */
+.v2 { --ink: #1d2c63; background: linear-gradient(90deg, transparent calc(var(--sl) + 48px), #d4564a calc(var(--sl) + 48px) calc(var(--sl) + 49.5px), transparent calc(var(--sl) + 49.5px)), #f1f5f6; color: var(--ink); font-family: var(--serif); padding-left: calc(var(--sl) + 64px); }
+.v2 h1 { font-size: clamp(36px, 11cqw, 54px); font-weight: 600; font-style: italic; letter-spacing: -0.01em; }
+.v2 .staff { height: 50px; margin: 10px -20px 6px -16px; flex: none; background: repeating-linear-gradient(var(--ink) 0 1px, transparent 1px 11px); background-size: 100% 45px; background-repeat: no-repeat; opacity: 0.85; position: relative; }
+.v2 .staff i { position: absolute; width: 14px; height: 10px; border-radius: 50%; background: var(--ink); transform: rotate(-20deg); }
+.v2 .staff i::after { content: ''; position: absolute; left: 12.5px; bottom: 5px; width: 1.5px; height: 30px; background: var(--ink); transform: rotate(20deg); transform-origin: bottom; }
+.v2 .toc { margin-block: auto; display: grid; }
+.v2 .toc button { display: flex; align-items: baseline; gap: 8px; padding: 14px 0; font-size: clamp(19px, 5.4cqw, 23px); width: 100%; }
+.v2 .toc button > span:first-child { max-width: 74%; }
+.v2 .toc small { display: block; font-size: 15px; font-style: italic; opacity: 0.8; margin-top: 2px; }
+.v2 .toc .dots { flex: 1; min-width: 16px; border-bottom: 2px dotted currentColor; opacity: 0.55; transform: translateY(-4px); }
+.v2 .toc .now { color: #b23a2f; }
+@container (min-aspect-ratio: 1/1) {
+  .v2 { display: grid; grid-template-columns: 0.7fr 1fr; grid-template-rows: auto 1fr; gap: 0 36px; }
+  .v2 .top { grid-column: 1; } .v2 .staff { grid-column: 1; margin-right: 0; }
+  .v2 .toc { grid-area: 1 / 2 / 3 / 3; margin-block: auto; }
+  .v2 .toc button { padding: 7px 0; font-size: clamp(17px, 2.4cqw, 26px); }
+  .v2 .toc small { font-size: 14px; }
+  .v2 h1 { font-size: clamp(30px, 5.4cqw, 64px); }
+}
+
+/* 3. Касета */
+.v3 { background: #e3a82b; color: #231a0c; font-family: var(--round); }
+.v3 h1 { font-size: 24px; font-weight: 800; }
+.v3 .tape { margin: auto; width: min(100%, 460px); aspect-ratio: 1.58; border-radius: 16px; background: #2b2a2e; padding: 5% 6% 0; position: relative; color: #231a0c; flex: none; }
+.v3 .label { background: #f6efe0; border-radius: 8px; height: 78%; padding: 10px 14px; display: flex; flex-direction: column; overflow: hidden; width: 100%; }
+.v3 .label b { font-size: clamp(16px, 4.6cqw, 21px); line-height: 1.15; }
+.v3 .label span { font-size: 14px; }
+.v3 .label .hole { margin: auto -14px -10px; height: 46%; background: linear-gradient(#d5482f 0 33%, #e3a82b 33% 66%, #2f7f78 66%); display: grid; place-items: center; }
+.v3 .win { width: 62%; height: 72%; background: #2b2a2e; border-radius: 40px; display: flex; justify-content: space-between; align-items: center; padding: 0 5%; }
+.v3 .win i { height: 78%; aspect-ratio: 1; border-radius: 50%; border: 5px dashed #f6efe0; background: #55535a; }
+.on3 .win i { animation: turn 5s linear infinite; }
+.v3 .tape::after { content: ''; position: absolute; left: 22%; right: 22%; bottom: 0; height: 13%; background: #3b3a40; clip-path: polygon(6% 0, 94% 0, 100% 100%, 0 100%); }
+.v3 .keys { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: #2b2a2e; border-radius: 18px; padding: 10px 10px 14px; }
+.v3 .keys button { background: linear-gradient(#fbf6ea, #d9d0ba); border-radius: 6px 6px 12px 12px; box-shadow: 0 5px 0 #8d8468; display: grid; justify-items: center; align-content: center; gap: 6px; min-height: 84px; font-size: 13.5px; font-weight: 700; }
+.v3 .keys button:active { transform: translateY(4px); box-shadow: 0 1px 0 #8d8468; }
+.v3 .keys .hot { background: linear-gradient(#e9614a, #c33f29); color: #fff; box-shadow: 0 5px 0 #7d2415; }
+@container (min-aspect-ratio: 1/1) {
+  .v3 { display: grid; grid-template: auto 1fr / 1.05fr 1fr; gap: 0 28px; }
+  .v3 .top { grid-column: 1 / 3; }
+  .v3 .tape { width: min(100%, 112cqh, 620px); }
+  .v3 .keys { align-self: center; grid-template-columns: 1fr 1fr; }
+  .v3 .keys button { min-height: clamp(76px, 25cqh, 130px); }
+}
+
+/* 4. Плакат */
+.v4 { background: #f04a2a; color: #160806; padding: calc(var(--st) + 8px) 0 var(--sb); }
+.v4 .top { padding: 0 calc(var(--sr) + 14px) 6px calc(var(--sl) + 16px); font-weight: 700; font-size: 17px; }
+.v4 .rows { flex: 1; display: grid; grid-auto-rows: minmax(76px, 1fr); }
+.v4 .rows button { border-top: 3px solid #160806; padding: 6px calc(var(--sr) + 14px) 6px calc(var(--sl) + 14px); display: flex; flex-direction: column; justify-content: center; }
+.v4 .rows b { font-size: clamp(44px, 16.6cqw, 86px); line-height: 0.95; font-weight: 900; letter-spacing: -0.055em; text-transform: uppercase; display: block; }
+.v4 .rows span { font-size: 15px; font-weight: 600; margin-top: 7px; }
+.v4 .rows .now { background: #160806; color: #fff; }
+@container (min-aspect-ratio: 1/1) {
+  .v4 .rows { grid-template-columns: 1fr 1fr; }
+  .v4 .rows button:first-child { grid-column: 1 / 3; }
+  .v4 .rows button:nth-child(even) { border-right: 3px solid #160806; }
+  .v4 .rows button:nth-child(odd):not(:first-child) { padding-left: 18px; }
+  .v4 .rows b { font-size: min(7.2cqw, 15cqh); }
+  .v4 .rows span { margin-top: 4px; font-size: 14px; }
+}
+
+/* 5. Пошук */
+.v5 { background: #12312a; color: #eef5ee; }
+.v5 h1 { font-size: clamp(36px, 11.6cqw, 60px); line-height: 1.02; font-weight: 300; letter-spacing: -0.035em; margin-block: auto; padding-block: 18px; }
+.v5 h1 em { font-style: normal; color: #ffd45c; }
+.v5 .hits { display: grid; gap: 0; margin-bottom: 14px; }
+.v5 .hits button { display: flex; align-items: center; gap: 12px; padding: 9px 0; font-size: 17px; width: 100%; border-top: 1px solid rgb(255 255 255 / 0.16); }
+.v5 .hits .art { width: 38px; border-radius: 8px; }
+.v5 .hits small { display: block; font-size: 14px; opacity: 0.78; }
+.v5 form { display: flex; align-items: center; background: #eef5ee; color: #12312a; border-radius: 32px; padding: 6px 6px 6px 22px; flex: none; }
+.v5 input { flex: 1; min-width: 0; min-height: 52px; font-size: 19px; outline: none; }
+.v5 input::placeholder { color: #4d665f; }
+.v5 form button { width: 52px; height: 52px; border-radius: 50%; background: #ffd45c; display: grid; place-items: center; flex: none; }
+.v5 .ways { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; flex: none; }
+.v5 .ways button { flex: 1 1 auto; justify-content: center; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 22px; border: 1.5px solid rgb(255 255 255 / 0.34); font-size: 15px; font-weight: 550; }
+@container (min-aspect-ratio: 1/1) {
+  .v5 { display: grid; grid-template: auto 1fr auto auto / minmax(0, 1fr) minmax(0, 1fr); gap: 0 36px; }
+  .v5 .top { grid-column: 1 / 3; }
+  .v5 h1 { grid-area: 2 / 1 / 5 / 2; font-size: clamp(32px, min(6.4cqw, 15cqh), 88px); padding: 0; }
+  .v5 .hits { grid-area: 2 / 2; align-content: end; }
+  .v5 form { grid-area: 3 / 2; } .v5 .ways { grid-area: 4 / 2; }
+}
+@container (min-aspect-ratio: 1/1) and (max-height: 440px) { .v5 .hits button:nth-child(n + 3) { display: none; } }
+@container (min-aspect-ratio: 1/1) and (max-height: 350px) { .v5 .hits button:nth-child(n + 2) { display: none; } .v5 .hits { margin-bottom: 8px; } .v5 .ways { margin-top: 8px; } .v5 input { min-height: 44px; } .v5 form button { width: 44px; height: 44px; } .v8 { gap: 6px; } .v8 .grid { gap: 8px; } .v8 .grid button { padding: 9px 14px; font-size: 16px; gap: 2px; } }
+
+/* 6. Полиця */
+.v6 { background: linear-gradient(#2a1f33, #17121d 62%, #3b2a20 62%, #241810); padding-inline: 0; }
+.v6 .top, .v6 .dock { padding-inline: calc(var(--sl) + 20px) calc(var(--sr) + 20px); }
+.v6 h1 { font: 600 26px var(--serif); }
+.v6 .shelf { --s: min(66cqw, 46cqh, 420px); margin-block: auto; display: flex; gap: 20px; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 26px calc((100cqw - var(--s)) / 2) 18px; flex: none; }
+.v6 .shelf button { width: var(--s); flex: none; scroll-snap-align: center; display: grid; gap: 16px; align-content: start; text-align: center; }
+.v6 .shelf .art, .v6 .plug { width: var(--s); aspect-ratio: 1; border-radius: 6px; box-shadow: 0 22px 34px rgb(0 0 0 / 0.55); }
+.v6 .plug { background: #1f9d63; color: #06230f; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 18px; font-weight: 700; font-size: 20px; }
+.v6 .plug .icon { width: 48px; height: 48px; }
+.v6 .shelf b { font-size: 19px; display: block; } .v6 .shelf small { font-size: 15px; opacity: 0.8; }
+.v6 .dock { flex: none; display: flex; justify-content: space-between; gap: 6px; max-width: 520px; width: 100%; margin-inline: auto; }
+.v6 .dock button { display: grid; justify-items: center; gap: 7px; font-size: 13.5px; flex: 1; }
+.v6 .dock i { width: 58px; height: 58px; border-radius: 50%; background: #f0dcc4; color: #2a1a10; display: grid; place-items: center; }
+@container (min-aspect-ratio: 1/1) {
+  .v6 { display: grid; grid-template: auto 1fr / minmax(0, 1fr) auto; }
+  .v6 .top { grid-column: 1 / 3; }
+  .v6 .shelf { --s: min(46cqh, 440px); padding: 8px 24px 8px calc(var(--sl) + 24px); margin-block: auto; mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); }
+  .v6 .shelf button { scroll-snap-align: start; scroll-margin-left: calc(var(--sl) + 24px); gap: 10px; }
+  .v6 .dock { flex-direction: column; justify-content: center; width: auto; padding-left: 8px; }
+  .v6 .dock button { grid-template-columns: auto 1fr; align-items: center; justify-items: start; gap: 12px; font-size: 16px; flex: none; }
+  .v6 .dock i { width: 48px; height: 48px; }
+}
+
+/* 7. Платівка */
+.v7 { background: #c9d8d3; color: #14201d; }
+.v7 h1 { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+.v7 .list { position: relative; z-index: 1; display: grid; justify-items: center; align-content: center; flex: 1; padding-bottom: calc(62cqw + 84px); }
+.v7 .list button { font-size: clamp(20px, 6.4cqw, 30px); font-weight: 700; letter-spacing: -0.02em; padding: 8px 18px; text-align: center; min-height: 50px; }
+.v7 .disc { position: absolute; left: 50%; top: calc(100% - var(--sb) - 92px); width: 124cqw; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: repeating-radial-gradient(circle, #17191b 0 5px, #24272a 5px 6px); }
+.v7 .disc::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(transparent 10%, rgb(255 255 255 / 0.17) 14%, transparent 20% 60%, rgb(255 255 255 / 0.13) 65%, transparent 71%); }
+.on7 .disc::before { animation: turn 9s linear infinite; }
+.v7 .hub { position: absolute; left: 50%; top: calc(100% - var(--sb) - 92px); translate: -50% -50%; z-index: 2; width: 168px; height: 168px; border-radius: 50%; background: #f2643d; color: #1c0a04; display: grid; place-content: center; justify-items: center; text-align: center; padding: 16px; gap: 6px; font-weight: 700; font-size: 17px; line-height: 1.12; }
+.v7 .hub small { font-size: 13.5px; font-weight: 600; }
+@container (min-aspect-ratio: 1/1) {
+  .v7 .list { padding: 0 0 0 0; justify-items: start; width: 52%; }
+  .v7 .list button { font-size: clamp(20px, min(3.6cqw, 8cqh), 44px); text-align: start; padding: 6px 0; }
+  .v7 .list button:nth-child(1), .v7 .list button:nth-child(4) { margin-left: 5cqw; }
+  .v7 .list button:nth-child(2), .v7 .list button:nth-child(3) { margin-left: 2cqw; }
+  .v7 .disc { width: 150cqh; left: 84%; top: 54%; }
+  .v7 .hub { left: 80%; top: 54%; width: clamp(160px, 42cqh, 300px); height: clamp(160px, 42cqh, 300px); }
+  .v7 .top .ib { background: #14201d; color: #fff; z-index: 3; }
+}
+
+/* 8. Плитки */
+.v8 { background: #dde5e8; color: #12201f; gap: 12px; }
+.v8 h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; }
+.v8 .grid { flex: 1; display: grid; gap: 10px; grid-template: 1.5fr 0.7fr 1fr 0.55fr / 1fr 1fr; min-height: 440px; }
+.v8 .grid button { border-radius: 26px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; font-size: 18px; font-weight: 700; line-height: 1.15; min-width: 0; }
+.v8 small { display: block; font-size: 14.5px; font-weight: 500; margin-top: 3px; }
+.v8 .t1 { grid-column: 1 / 3; background: #0e4f4c; color: #fff; }
+.v8 .t1 .line { font-size: clamp(24px, 7.4cqw, 38px); font-weight: 800; letter-spacing: -0.02em; text-wrap: balance; }
+.v8 .t1 .foot { display: flex; align-items: center; gap: 12px; } .v8 .t1 .art { width: 46px; border-radius: 10px; }
+.v8 .t2 { grid-column: 1 / 3; background: #fff; flex-direction: row !important; align-items: center; justify-content: flex-start !important; gap: 14px !important; }
+.v8 .t3 { background: #f3b23e; } .v8 .t4 { background: #e76145; color: #1f0803; }
+.v8 .t4 strong { font-size: 44px; line-height: 0.9; }
+.v8 .t5, .v8 .t6 { background: #c3d0d4; flex-direction: row !important; align-items: center; justify-content: flex-start !important; font-size: 16px !important; }
+@container (min-aspect-ratio: 1/1) {
+  .v8 .grid { grid-template: 1fr 1fr 0.6fr / 1.5fr 1fr 1fr; min-height: 236px; }
+  .v8 .grid button { border-radius: 22px; padding: 12px 16px; }
+  .v8 .t1 { grid-area: 1 / 1 / 4 / 2; } .v8 .t2 { grid-area: 1 / 2 / 2 / 4; }
+  .v8 .t1 .line { font-size: clamp(22px, 3.6cqw, 46px); } .v8 .t4 strong { font-size: 30px; }
+}
+
+/* 9. Рядки */
+.v9 { background: radial-gradient(80cqw 50cqh at 20% 15%, #7b2f6d, transparent 72%), radial-gradient(90cqw 60cqh at 100% 55%, #c25a2c, transparent 70%), radial-gradient(90cqw 60cqh at 10% 100%, #1a4a86, transparent 70%), #231a33; }
+.v9 h1 { font-size: 17px; font-weight: 700; }
+.v9 .song { margin-block: auto; display: grid; padding-block: 12px; }
+.v9 .song button { font-size: clamp(27px, 8.6cqw, 58px); line-height: 1.1; font-weight: 800; letter-spacing: -0.025em; padding: 10px 0; opacity: 0.62; text-wrap: balance; transform-origin: 0 50%; }
+.v9 .song button.cur { opacity: 1; }
+.v9 .song small { display: block; font-size: 16px; font-weight: 500; letter-spacing: 0; margin-top: 5px; opacity: 0.9; }
+.v9 .dots { display: flex; gap: 9px; padding: 8px 0 4px; } .v9 .dots i { width: 11px; height: 11px; border-radius: 50%; background: #fff; opacity: 0.35; } .v9 .dots i:first-child { opacity: 1; }
+@container (min-aspect-ratio: 1/1) { .v9 .song { padding-block: 0; } .v9 .song button { font-size: clamp(22px, min(5cqw, 9.4cqh), 66px); padding: max(5px, 1.4cqh) 0; } .v9 .song small { font-size: 14.5px; margin-top: 2px; } .v9 .dots { display: none; } }
+
+/* 10. Одна дія */
+.v10 { background: #f6f3f7; color: #1b1420; align-items: stretch; }
+.v10 .mid { margin-block: auto; padding-block: 18px; display: grid; justify-items: center; gap: 24px; text-align: center; }
+.v10 .big { width: min(58cqw, 34cqh, 280px); aspect-ratio: 1; border-radius: 50%; background: #1b1420; color: #f6f3f7; display: grid; place-items: center; overflow: hidden; }
+.v10 .big .icon { width: 38%; height: 38%; stroke-width: 1.3; }
+.v10 .big .art { width: 100%; }
+.v10 h1 { font-size: clamp(25px, 7.4cqw, 36px); font-weight: 300; letter-spacing: -0.03em; line-height: 1.1; }
+.v10 p { font-size: 16px; color: #5c5163; margin-top: 8px; max-width: 24em; }
+.v10 .rest { flex: none; display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid #cfc6d3; }
+.v10 .rest button { padding: 15px 4px; font-size: 16px; min-height: 52px; border-bottom: 1px solid #cfc6d3; }
+.v10 .rest button:nth-child(even) { text-align: end; } .v10 .rest button:nth-last-child(-n + 2) { border-bottom: 0; }
+@container (min-aspect-ratio: 1/1) {
+  .v10 .mid { grid-template-columns: auto minmax(0, 1fr); align-items: center; text-align: start; justify-items: start; gap: 32px; padding-block: 8px; width: min(100%, 900px); margin-inline: auto; }
+  .v10 .big { width: min(46cqh, 340px); } .v10 h1 { font-size: clamp(26px, 4.4cqw, 54px); }
+  .v10 .rest { display: flex; justify-content: space-between; } .v10 .rest button { border: 0; padding: 8px 4px; }
+}
+</style>
+</head>
+<body>
+<div class="desk"><div class="frame" id="app"></div></div>
+<div class="bar">
+  <button class="step" id="prev" aria-label="Попередній варіант">‹</button>
+  <div class="about" aria-live="polite"><b id="name"></b><span id="idea"></span></div>
+  <button class="step" id="next" aria-label="Наступний варіант">›</button>
+  <div class="opts">
+    <div class="nums" id="nums" role="group" aria-label="Варіанти"></div>
+    <div role="group" aria-label="Екран"><button data-view="tall">Вертикально</button><button data-view="wide">Горизонтально</button><button data-view="full">Увесь екран</button></div>
+    <div role="group" aria-label="Стан"><button data-live="1">Грає пісня</button><button data-live="">Без Spotify</button></div>
+  </div>
+</div>
+<script>
+// Іконки — ті самі, що в застосунку (src/ui/dom.ts).
+const I = {
+  play: '<path d="M8 5.6v12.8c0 .9 1 1.4 1.7.9l9.3-6.4c.7-.4.7-1.4 0-1.8L9.7 4.7C9 4.2 8 4.7 8 5.6Z" fill="currentColor" stroke="none"/>',
+  search: '<circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.5 4.5"/>',
+  settings: '<path d="M4 7.5h9M17.5 7.5H20M4 16.5h2.5M11 16.5h9"/><circle cx="15.2" cy="7.5" r="2.3"/><circle cx="8.7" cy="16.5" r="2.3"/>',
+  file: '<path d="M9 17.8V6.3l9.5-1.9v11.3"/><circle cx="6.6" cy="17.8" r="2.4"/><circle cx="16.1" cy="15.7" r="2.4"/>',
+  book: '<path d="M5 5.5c2.6-.9 5-.6 7 .9v12.6c-2-1.5-4.4-1.8-7-.9ZM19 5.5c-2.6-.9-5-.6-7 .9v12.6c2-1.5 4.4-1.8 7-.9Z"/>',
+  wave: '<path d="M4.5 10v4M8.3 7v10M12 4.5v15M15.7 8v8M19.5 10.5v3"/>',
+  lines: '<path d="M4.5 6.5h9M4.5 12h15M4.5 17.5h11"/>',
+};
+const ic = (n) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+// Прості власні обкладинки до вигаданих пісень.
+const ART = {
+  sea: '<rect width="100" height="100" fill="#123a5a"/><circle cx="68" cy="34" r="17" fill="#f7b538"/><path d="M0 58c14-9 24 9 38 0s24 9 38 0 16 5 24 0v42H0Z" fill="#e4572e"/><path d="M0 74c14-9 24 9 38 0s24 9 38 0 16 5 24 0v26H0Z" fill="#8c2f39"/>',
+  windows: '<rect width="100" height="100" fill="#26213f"/><g fill="#f4d58d"><rect x="16" y="14" width="18" height="24"/><rect x="66" y="14" width="18" height="24"/><rect x="41" y="60" width="18" height="24"/></g><g fill="#4b4372"><rect x="41" y="14" width="18" height="24"/><rect x="16" y="60" width="18" height="24"/><rect x="66" y="60" width="18" height="24"/></g>',
+  snow: '<rect width="100" height="100" fill="#d7e5ea"/><path d="M0 100 32 42l20 34 14-22 34 46Z" fill="#3c6e71"/><circle cx="26" cy="22" r="4" fill="#fff"/><circle cx="58" cy="30" r="5" fill="#fff"/><circle cx="82" cy="16" r="3.5" fill="#fff"/>',
+  tram: '<rect width="100" height="100" fill="#d9a441"/><rect x="20" y="30" width="60" height="42" rx="8" fill="#a3262a"/><rect x="28" y="38" width="18" height="15" fill="#fff3d6"/><rect x="54" y="38" width="18" height="15" fill="#fff3d6"/><path d="M50 30V12M34 12h32" stroke="#23160b" stroke-width="3"/><circle cx="34" cy="76" r="6" fill="#23160b"/><circle cx="66" cy="76" r="6" fill="#23160b"/>',
+};
+const art = (n) => `<span class="art" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice">${ART[n]}</svg></span>`;
+const NOW = { title: 'Море на стінах', artist: 'Паперові Літаки', line: 'І воно починає шуміти', art: 'sea' };
+const MINE = [['Вікна навпроти', 'Вигаданий гурт', 'windows'], ['Перший сніг у вівторок', 'Тиха Вода', 'snow'], ['Трамвай додому', 'Кінцева Зупинка', 'tram']];
+// Що справді відкриває кожна кнопка в застосунку.
+const DOES = {
+  spotify: 'Відкриється вікно «Spotify» з кроками входу', live: 'Відкриються слова пісні, що грає у Spotify', files: 'Відкриється вибір аудіофайлів', search: 'Відкриється «Знайти пісню»',
+  texts: 'Відкриється «Мої тексти»', demo: 'Відкриється приклад: пісня «Вікна навпроти»', settings: 'Відкриються «Налаштування»', own: 'Відкриється цей текст',
+};
+const b = (act, inner, cls = '', label = '') => `<button type="button" data-act="${act}"${cls ? ` class="${cls}"` : ''}${label ? ` aria-label="${label}"` : ''}>${inner}</button>`;
+const gear = () => b('settings', ic('settings'), 'ib', 'Налаштування');
+const dock = (wrap = (x) => x) => [['files', 'file', 'Музика'], ['search', 'search', 'Знайти'], ['texts', 'book', 'Тексти'], ['demo', 'play', 'Приклад']].map(([a, i, t]) => b(a, `${wrap(ic(i))}<span>${t}</span>`)).join('');
+
+const V = [
+  ['Сцена', 'Слова поточної пісні одразу великі, а все інше чекає в одному ряду під великим пальцем.', (L) => `
+    <div class="top"><span class="mark">Співник</span>${gear()}</div>
+    <div class="main">${L ? `<h1>${NOW.line}</h1>${b('live', `${art(NOW.art)}<span><b>${NOW.title}</b><span>${NOW.artist}</span></span>`, 'song')}${b('live', 'Відкрити слова', 'go')}`
+      : `<h1>Увімкни пісню, а слова прийдуть самі</h1>${b('spotify', 'Підключити Spotify', 'go')}`}</div>
+    <div class="dock">${dock()}</div>`],
+  ['Нотний зошит', 'Зміст пісенника на нотному папері: рядки з крапками, як у справжній книжці.', (L) => `
+    <div class="top"><h1>Співник</h1>${gear()}</div>
+    <div class="staff" aria-hidden="true"><i style="left:14%;top:28px"></i><i style="left:30%;top:17px"></i><i style="left:46%;top:22px"></i><i style="left:66%;top:6px"></i><i style="left:82%;top:17px"></i></div>
+    <div class="toc">${[L ? ['live', `${NOW.title}<small>${NOW.artist}</small>`, 'зараз', 'now'] : ['spotify', 'Підключити Spotify<small>слова за піснею, що грає</small>', 'вхід'], ['files', 'Своя музика', 'файли'], ['search', 'Знайти пісню', 'пошук'], ['texts', 'Мої тексти', String(MINE.length)], ['demo', 'Приклад', '1:14']]
+      .map(([a, t, p, c]) => b(a, `<span>${t}</span><span class="dots"></span><span>${p}</span>`, c)).join('')}</div>`],
+  ['Касета', 'Поточна пісня підписана на касеті, а дії — це клавіші старого магнітофона.', (L) => `
+    <div class="top"><h1 class="grow">Співник</h1>${b('demo', ic('play'), 'ib', 'Подивитися приклад')}${gear()}</div>
+    ${b(L ? 'live' : 'spotify', `<span class="label"><b>${L ? NOW.title : 'Порожня касета'}</b><span>${L ? NOW.artist : 'Підключи Spotify, щоб записати назву'}</span><span class="hole"><span class="win"><i></i><i></i></span></span></span>`, 'tape')}
+    <div class="keys">${b(L ? 'live' : 'spotify', `${ic(L ? 'lines' : 'wave')}<span>${L ? 'Слова' : 'Spotify'}</span>`, 'hot')}${[['files', 'file', 'Музика'], ['search', 'search', 'Знайти'], ['texts', 'book', 'Тексти']].map(([a, i, t]) => b(a, ic(i) + `<span>${t}</span>`)).join('')}</div>`, 'on3'],
+  ['Плакат', 'Кнопки — це самі слова на всю ширину: влучити можна не дивлячись.', (L) => `
+    <div class="top"><span>Співник</span>${gear()}</div>
+    <div class="rows">${L ? b('live', `<b>Слова</b><span>${NOW.title}, ${NOW.artist}</span>`, 'now') : b('spotify', '<b>Spotify</b><span>Підключити свій акаунт</span>')}
+    ${b('files', '<b>Музика</b><span>Відкрити свої файли</span>')}${b('search', '<b>Знайти</b><span>За назвою й виконавцем</span>')}${b('texts', '<b>Тексти</b><span>Додані й синхронізовані тобою</span>')}${b('demo', '<b>Приклад</b><span>Подивитися, як це виглядає</span>')}</div>`],
+  ['Пошук', 'Головне — поле пошуку внизу, біля пальця; над ним твої тексти.', (L) => `
+    <div class="top"><b>Співник</b>${gear()}</div>
+    <h1>Яку пісню <em>співаємо?</em></h1>
+    <div class="hits">${L ? b('live', `${art(NOW.art)}<span class="grow">${NOW.title}<small>грає зараз у Spotify</small></span>${ic('wave')}`) : ''}${MINE.slice(0, 2).map(([t, a, c]) => b('own', `${art(c)}<span class="grow">${t}<small>${a}</small></span>`)).join('')}</div>
+    <form><input type="search" placeholder="Назва пісні" aria-label="Назва або виконавець" autocomplete="off" enterkeyhint="search"><button aria-label="Шукати" data-act="search">${ic('search')}</button></form>
+    <div class="ways">${b(L ? 'live' : 'spotify', ic('wave') + 'Spotify')}${b('files', ic('file') + 'Музика')}${b('texts', ic('book') + 'Мої тексти')}${b('demo', ic('play') + 'Приклад')}</div>`],
+  ['Полиця', 'Обкладинки стоять на полиці, їх гортають пальцем; перша — те, що грає.', (L) => `
+    <div class="top"><h1>Співник</h1>${gear()}</div>
+    <div class="shelf">${L ? b('live', `${art(NOW.art)}<span><b>${NOW.title}</b><small>${NOW.artist} · грає зараз</small></span>`) : b('spotify', `<span class="plug">${ic('wave')}Підключити Spotify</span><span><b>Те, що грає</b><small>з’явиться тут саме</small></span>`)}
+    ${MINE.map(([t, a, c]) => b('own', `${art(c)}<span><b>${t}</b><small>${a}</small></span>`)).join('')}</div>
+    <div class="dock">${dock((x) => `<i>${x}</i>`)}</div>`],
+  ['Платівка', 'Велика платівка внизу: її центр — головна кнопка, над нею спокійний список.', (L) => `
+    <div class="top"><h1>Співник</h1>${gear()}</div>
+    <div class="disc" aria-hidden="true"></div>
+    <div class="list">${b('files', 'Своя музика')}${b('search', 'Знайти пісню')}${b('texts', 'Мої тексти')}${b('demo', 'Приклад')}</div>
+    ${L ? b('live', `<span>${NOW.title}</span><small>Відкрити слова</small>`, 'hub') : b('spotify', `${ic('wave')}<span>Підключити Spotify</span>`, 'hub')}`, 'on7'],
+  ['Плитки', 'Усе на одному екрані: що важливіше, то більша плитка, і в кожній є живі дані.', (L) => `
+    <div class="top"><h1>Співник</h1></div>
+    <div class="grid">${L ? b('live', `<span class="line">${NOW.line}</span><span class="foot">${art(NOW.art)}<span>${NOW.title}<small>${NOW.artist}</small></span></span>`, 't1') : b('spotify', `<span class="line">Слова за піснею, що грає</span><span class="foot">${ic('wave')}<span>Підключити Spotify<small>Один раз, хвилин п’ять</small></span></span>`, 't1')}
+    ${b('search', `${ic('search')}<span>Знайти пісню<small>За назвою й виконавцем</small></span>`, 't2')}
+    ${b('files', `${ic('file')}<span>Своя музика</span>`, 't3')}${b('texts', `<strong>${MINE.length}</strong><span>Мої тексти</span>`, 't4')}
+    ${b('demo', `${ic('play')}<span>Приклад</span>`, 't5')}${b('settings', `${ic('settings')}<span>Вигляд</span>`, 't6', 'Налаштування вигляду')}</div>`],
+  ['Рядки', 'Меню виглядає як сама пісня: кожна дія — рядок, і вони по черзі підсвічуються.', (L) => `
+    <div class="top"><h1>Співник</h1>${gear()}</div>
+    <div class="song"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>${L ? b('live', `Слухай «${NOW.title}»<small>${NOW.artist}, зараз у Spotify</small>`, 'cur') : b('spotify', 'Підключи свій Spotify', 'cur')}
+    ${b('files', 'Відкрий свою музику')}${b('search', 'Знайди іншу пісню')}${b('texts', 'Погортай свої тексти')}${b('demo', 'Подивися приклад')}</div>`],
+  ['Одна дія', 'Одна велика кнопка, багато повітря; решта — тихий рядок унизу.', (L) => `
+    <div class="top"><b>Співник</b>${gear()}</div>
+    <div class="mid">${L ? b('live', art(NOW.art), 'big', `Відкрити слова: ${NOW.title}`) : b('spotify', ic('wave'), 'big', 'Підключити Spotify')}
+    <div><h1>${L ? NOW.title : 'Підключити Spotify'}</h1><p>${L ? `${NOW.artist}. Торкнися обкладинки, щоб відкрити слова.` : 'Слова самі йтимуть за піснею, що грає.'}</p></div></div>
+    <div class="rest">${b('files', 'Своя музика')}${b('search', 'Знайти пісню')}${b('texts', 'Мої тексти')}${b('demo', 'Приклад')}</div>`],
+];
+
+const q = new URLSearchParams(location.search);
+const $ = (s) => document.querySelector(s);
+const frame = $('#app');
+const desk = $('.desk');
+let at = Math.max(0, Math.min(V.length - 1, (parseInt(location.hash.slice(1), 10) || 1) - 1));
+let live = q.get('live') !== '0';
+let view = q.has('bare') || matchMedia('(max-width: 700px), (max-height: 500px)').matches ? 'full' : 'tall';
+if (q.has('bare')) document.body.classList.add('bare');
+let sayTimer = 0;
+let song = 0;
+
+function fit() {
+  frame.style.zoom = '';
+  if (view === 'full') return;
+  const k = Math.min(1, (desk.clientWidth - 40) / (frame.offsetWidth + 26), (desk.clientHeight - 16) / (frame.offsetHeight + 26));
+  frame.style.zoom = k;
+}
+function draw() {
+  const [name, idea, html, on = ''] = V[at];
+  desk.className = `desk ${view === 'full' ? 'full' : `phone ${view}`}`;
+  frame.innerHTML = `<main class="v v${at + 1} ${live ? on : ''}">${html(live)}</main><div class="say" role="status"></div>`;
+  $('#name').textContent = `${at + 1}. ${name}`;
+  $('#idea').textContent = idea;
+  document.querySelectorAll('[data-view]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.view === view));
+  document.querySelectorAll('[data-live]').forEach((x) => x.setAttribute('aria-pressed', Boolean(x.dataset.live) === live));
+  document.querySelectorAll('#nums button').forEach((x, i) => x.setAttribute('aria-pressed', i === at));
+  history.replaceState(null, '', `#${at + 1}`);
+  fit();
+  // У «Рядках» підсвітка йде сама, як у пісні.
+  clearInterval(song);
+  const rows = [...frame.querySelectorAll('.v9 .song button')];
+  if (rows.length && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    let n = 0;
+    song = setInterval(() => { n = (n + 1) % rows.length; rows.forEach((r, i) => r.classList.toggle('cur', i === n)); }, 2600);
+  }
+}
+const go = (d) => { at = (at + d + V.length) % V.length; draw(); };
+V.forEach(([n], i) => { const x = document.createElement('button'); x.textContent = i + 1; x.title = n; x.onclick = () => { at = i; draw(); }; $('#nums').append(x); });
+$('#prev').onclick = () => go(-1);
+$('#next').onclick = () => go(1);
+addEventListener('click', (e) => {
+  const t = e.target.closest('button');
+  if (t?.dataset.view) { view = t.dataset.view; draw(); }
+  if (t && 'live' in t.dataset) { live = Boolean(t.dataset.live); draw(); }
+  if (t?.dataset.act) {
+    const s = frame.querySelector('.say');
+    s.textContent = DOES[t.dataset.act];
+    s.classList.add('on');
+    clearTimeout(sayTimer);
+    sayTimer = setTimeout(() => s.classList.remove('on'), 1900);
+  }
+});
+addEventListener('submit', (e) => e.preventDefault());
+addEventListener('keydown', (e) => { if (e.target.matches('input')) return; if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1); });
+addEventListener('hashchange', () => { at = Math.max(0, Math.min(V.length - 1, (parseInt(location.hash.slice(1), 10) || 1) - 1)); draw(); });
+addEventListener('resize', fit);
+draw();
+</script>
+</body>
+</html>
