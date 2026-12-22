@@ -15,6 +15,9 @@ export const LYRICS = {
 [00:40.00]Він приходить завжди без стуку
 [00:44.00]Він виносить старі квитанції
 [00:48.00]І приносить нові звуки`,
+  long: `[00:02.00]Електрогідродинамічне перепрограмовування найнедоторканнішого водосховища
+[00:20.00]Тиша
+[00:24.00]Дуже довгий рядок, який співають на одному подиху від початку вулиці аж до самого моря, не зупиняючись ні на мить`,
   second: `[00:01.00]Друга пісня починається одразу
 [00:05.00]І не питає дозволу`,
   plain: Array.from({ length: 6 }, (_, i) => `Куплет номер ${i + 1} без позначок часу\nТут просто слова одне за одним\nЇх можна гортати пальцем\nСкільки завгодно`).join('\n\n'),
@@ -29,6 +32,8 @@ export const SONGS = {
   second: song('t2', 'Друга пісня', 'Паперові Літаки', 120, { cover: 'cover-b', album: 'Інший альбом' }),
   plain: song('t3', 'Без часу', 'Паперові Літаки', 150, { cover: 'cover-white' }),
   none: song('t4', 'Загублена', 'Невідомі', 100, { cover: null }),
+  long: song('t6', 'Найнеймовірніше електрогідродинамічне перепрограмовування (feat. Довгоназваний Північноукраїнський Оркестр) — концертна версія', 'Всеукраїнське Об’єднання Експериментальних Виконавців Недільного Співу', 200, { album: 'Повне зібрання найрідкісніших перевидань за двадцять п’ять років' }),
+  episode: { ...song('e1', 'Випуск 12: про вигадані речі', 'Подкаст', 1800), type: 'episode', uri: 'spotify:episode:e1', album: undefined, artists: undefined, show: { name: 'Вигаданий подкаст' }, images: [{ url: 'https://i.scdn.co/image/cover-b', width: 640 }] },
   latin: song('t5', '5 vymir (feat. Khtos) - Remastered 2020', 'Paperovi Litaky', 180),
 };
 const DB = [
@@ -37,6 +42,7 @@ const DB = [
   { id: 3, trackName: 'Без часу', artistName: 'Паперові Літаки', albumName: '', duration: 150, syncedLyrics: null },
   { id: 4, trackName: '5 Вимір', artistName: 'Паперові Літаки', albumName: '', duration: 181, syncedLyrics: LYRICS.synced },
   { id: 5, trackName: 'Вигадана пісня', artistName: 'Тестовий гурт', albumName: 'Фікстури', duration: 40, syncedLyrics: LYRICS.synced },
+  { id: 6, trackName: SONGS.long.name, artistName: SONGS.long.artists[0].name, albumName: '', duration: 200, syncedLyrics: LYRICS.long },
 ].map((x) => ({ instrumental: false, plainLyrics: x.syncedLyrics ? x.syncedLyrics.replace(/\[.*?\]/g, '') : LYRICS.plain, ...x }));
 
 const words = (s) => s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);

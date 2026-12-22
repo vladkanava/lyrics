@@ -25,6 +25,8 @@ export class LyricsView {
   canSeek = true;
   /** Скільки знизу закрила панель налаштувань: рядок стає посередині видимої частини. */
   private cut = 0;
+  /** Скільки згори й знизу зайнято кнопками: високий рядок не повинен під них заїжджати. */
+  private pads: [number, number] = [0, 0];
 
   private inner = h('div', { class: 'lyrics-inner' });
   private rows: Row[] = [];
@@ -44,8 +46,10 @@ export class LyricsView {
 
   constructor() {
     this.el.append(this.inner);
+    this.setAnim();
     new ResizeObserver(() => this.measure()).observe(this.el);
     settings.on((_, key) => {
+      if (key === 'lineAnim' || key === null) this.setAnim();
       if (!key?.startsWith('bg')) requestAnimationFrame(() => this.measure());
     });
     void document.fonts?.ready.then(() => this.measure());
@@ -53,8 +57,8 @@ export class LyricsView {
     this.bindPointer();
   }
 
-  get kind(): Content['kind'] {
-    return this.content.kind;
+  private setAnim(): void {
+    this.el.dataset.anim = settings.value.lineAnim;
   }
 
   clear(): void {
@@ -65,6 +69,12 @@ export class LyricsView {
     if (Math.abs(px - this.cut) < 1) return;
     this.cut = px;
     this.layout(true);
+  }
+
+  setPads(top: number, bottom: number): void {
+    if (Math.abs(top - this.pads[0]) < 1 && Math.abs(bottom - this.pads[1]) < 1) return;
+    this.pads = [top, bottom];
+    this.measure();
   }
 
   /** Рядок починає виїжджати трохи раніше, щоб стати на місце рівно вчасно. */
@@ -83,6 +93,7 @@ export class LyricsView {
       ...stanzas.map((s) => h('div', { class: 'stanza' }, ...s.split('\n').map((l) => h('p', { class: 'plain' }, l.trim())))),
     );
     this.el.scrollTop = 0;
+    this.measure();
   }
 
   setCues(cues: Cue[], position: number): void {
@@ -125,6 +136,10 @@ export class LyricsView {
       const step = i - this.active;
       this.active = i;
       this.layout(true, Math.abs(step) <= 3);
+      if (this.anim === 'fade' && !this.free) {
+        this.inner.getAnimations().forEach((a) => a.cancel());
+        this.inner.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420 * settings.value.motion, easing: 'ease-out' });
+      }
     }
     const row = this.rows[i];
     if (row?.dots) this.paintDots(row, position);
@@ -147,11 +162,47 @@ export class LyricsView {
     return this.reduce.matches || settings.value.calm;
   }
 
+  /** Як рядки міняють один одного; «Менше руху» прибирає пересування. */
+  private get anim(): string {
+    const a = settings.value.lineAnim;
+    return this.calm && a !== 'none' ? 'calm' : a;
+  }
+
   /** Перемірює висоту рядків після зміни розміру чи шрифту. */
   measure(): void {
-    if (this.content.kind !== 'synced' || !this.el.clientHeight) return;
+    if (!this.el.clientHeight) return;
+    if (this.content.kind === 'plain') return this.fit([...this.inner.querySelectorAll<HTMLElement>('.plain')], Infinity);
+    if (this.content.kind !== 'synced') return;
+    this.fit(this.rows.filter((r) => r.cue.kind === 'line').map((r) => r.el), Math.max(90, this.el.clientHeight - this.pads[0] - this.pads[1]));
     for (const r of this.rows) r.height = r.el.offsetHeight;
     this.layout(false);
+  }
+
+  /** Зменшує рядки, у яких слово ширше за екран або які не вміщуються за висотою. */
+  private fit(els: HTMLElement[], room: number): void {
+    const size = new Map<HTMLElement, number>();
+    for (const e of els) e.style.fontSize = '';
+    for (let pass = 0; pass < 4; pass++) {
+      // Перший прохід: усю пісню зменшуємо однаково, щоб сусідні рядки не стрибали в розмірі.
+      const widest = pass ? 1 : Math.max(1, ...els.map((e) => (e.clientWidth ? e.scrollWidth / e.clientWidth : 1)));
+      if (widest > 1.004) {
+        const k = Math.max(0.55, 0.985 / widest);
+        for (const e of els) { size.set(e, k); e.style.fontSize = em(e, k); }
+        continue;
+      }
+      // Далі окремі рядки. Спершу все міряємо, потім міняємо: інакше браузер перераховував би розмітку для кожного рядка.
+      const next = els.flatMap((e) => {
+        const wide = e.clientWidth ? e.scrollWidth / e.clientWidth : 1;
+        const high = e.offsetHeight / room;
+        if (wide <= 1.004 && high <= 1) return [];
+        return [[e, (size.get(e) ?? 1) * Math.min(1 / wide, high > 1 ? Math.sqrt(1 / high) : 1) * 0.985] as const];
+      });
+      if (!next.length) return;
+      for (const [e, k] of next) {
+        size.set(e, k);
+        e.style.fontSize = em(e, k);
+      }
+    }
   }
 
   private layout(animate: boolean, staggered = false): void {
@@ -172,10 +223,14 @@ export class LyricsView {
     const view = this.view;
     const full = this.el.clientHeight;
     const focusRow = this.rows[focus];
-    const anchor = view * at - (focusRow ? Math.min(focusRow.height, view * 0.6) / 2 : 0);
+    const tall = focusRow?.height ?? 0;
+    const [padTop, padBottom] = this.pads;
+    const lowest = Math.max(padTop, view - (this.cut ? 12 : padBottom) - tall);
+    const anchor = Math.min(lowest, Math.max(Math.min(padTop, view * 0.2), view * at - tall / 2));
     // Поки людина гортає сама, вміст не повинен тікати з-під пальця.
     if (!this.free) this.origin = (this.tops[focus] ?? 0) - anchor;
-    const moving = animate && !this.calm;
+    const moving = animate && (this.anim === 'spring' || this.anim === 'smooth');
+    const soft = animate && this.anim === 'calm';
 
     for (let i = 0; i < n; i++) {
       const r = this.rows[i];
@@ -188,8 +243,8 @@ export class LyricsView {
       const st = r.el.style;
       // Невидимі рядки переставляємо без анімації: їх ніхто не бачить.
       const run = moving && (shown || r.shown);
-      st.transitionProperty = run ? '' : animate && (shown || r.shown) ? 'opacity, color' : 'none';
-      st.transitionDelay = run && staggered ? `${Math.round(Math.max(0, Math.min(d, 7)) * 28 * motion)}ms, 0ms, 0ms, 0ms` : '0ms';
+      st.transitionProperty = run ? '' : soft && (shown || r.shown) ? 'opacity, color' : 'none';
+      st.transitionDelay = run && staggered && this.anim === 'spring' ? `${Math.round(Math.max(0, Math.min(d, 7)) * 28 * motion)}ms, 0ms, 0ms, 0ms` : '0ms';
       st.transform = `translate3d(0,${top.toFixed(1)}px,0) scale(${on ? 1 : small.toFixed(4)})`;
       st.opacity = !shown ? '0' : on ? '1' : this.free ? '0.6' : fadeFor(dist, neighbors, d < 0, dim).toFixed(3);
       st.filter = on || this.free || !blur || !shown ? 'blur(0px)' : `blur(${(blur * Math.min(0.15, 0.012 + dist * 0.024)).toFixed(4)}em)`;
@@ -239,10 +294,8 @@ export class LyricsView {
       const dy = e.clientY - y0;
       if (!axis && Math.hypot(dx, dy) > TAP_SLOP) {
         axis = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y';
-        if (axis === 'y' && this.content.kind === 'synced') {
-          el.setPointerCapture(id);
-          this.enterFree();
-        }
+        if (axis === 'x' || this.content.kind === 'synced') el.setPointerCapture(id);
+        if (axis === 'y' && this.content.kind === 'synced') this.enterFree();
       }
       if (axis === 'y' && this.content.kind === 'synced') {
         const dt = e.timeStamp - lastT;
@@ -269,8 +322,9 @@ export class LyricsView {
         }
       } else this.tap(e);
     };
-    el.addEventListener('pointerup', end);
-    el.addEventListener('pointercancel', end);
+    // Слухаємо все вікно: мишу могли відпустити вже над кнопкою, і тоді текст перестав би реагувати.
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
     el.addEventListener(
       'wheel',
       (e) => {
@@ -341,6 +395,9 @@ export class LyricsView {
     this.layout(true);
   }
 }
+
+/** Рядки без часу дрібніші вже у стилях. */
+const em = (e: HTMLElement, k: number) => `${(k * (e.classList.contains('plain') ? 0.74 : 1)).toFixed(3)}em`;
 
 function fadeFor(dist: number, neighbors: number, past: boolean, dim: number): number {
   const k = Math.max(0, 1 - (dist - 1) / Math.max(1, neighbors));

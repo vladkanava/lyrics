@@ -24,9 +24,18 @@ export function formatTime(seconds: number): string {
   return hours ? `${hours}:${String(m).padStart(2, '0')}:${tail}` : `${m}:${tail}`;
 }
 
+/** На iPhone у застосунку з головного екрана завантаження ненадійні, тому там пропонуємо «Поділитися» → «Зберегти у Файли». */
 export function saveFile(name: string, text: string, type = 'text/plain'): void {
+  const clean = name.replace(/[\\/:*?"<>|]+/g, ' ').trim();
+  const file = isIos ? new File([text], clean, { type }) : null;
+  if (file && navigator.canShare?.({ files: [file] })) {
+    void navigator.share({ files: [file] }).catch((e: DOMException) => e.name !== 'AbortError' && download(clean, text, type));
+  } else download(clean, text, type);
+}
+
+function download(name: string, text: string, type: string): void {
   const url = URL.createObjectURL(new Blob([text], { type }));
-  const a = h('a', { href: url, download: name.replace(/[\\/:*?"<>|]+/g, ' ').trim() });
+  const a = h('a', { href: url, download: name });
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
@@ -63,6 +72,7 @@ const ICONS = {
   settings: '<path d="M4 7.5h9M17.5 7.5H20M4 16.5h2.5M11 16.5h9"/><circle cx="15.2" cy="7.5" r="2.3"/><circle cx="8.7" cy="16.5" r="2.3"/>',
   expand: '<path d="M9 4.5H4.5V9M15 4.5h4.5V9M9 19.5H4.5V15M15 19.5h4.5V15"/>',
   shrink: '<path d="M4.5 9H9V4.5M19.5 9H15V4.5M4.5 15H9v4.5M19.5 15H15v4.5"/>',
+  more: '<circle cx="5.5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.6" fill="currentColor" stroke="none"/>',
   close: '<path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/>',
   back: '<path d="m14.5 5.5-6.5 6.5 6.5 6.5"/>',
   chevron: '<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>',

@@ -1,7 +1,7 @@
 import { cacheKey, findLyrics } from './core/lrclib';
 import { buildCues, isLrc, parseLrc, stripLrc } from './core/lrc';
 import { db, findOwn } from './core/db';
-import { songKey } from './core/names';
+import { bareTitle, songKey } from './core/names';
 import { PREVIEW, settings } from './core/settings';
 import { LocalSource, isAudioFile, isLyricsFile } from './sources/local';
 import { ManualSource } from './sources/manual';
@@ -10,6 +10,7 @@ import type { LyricsRecord, Source, SourceEvent, Track } from './types';
 import { Background } from './ui/background';
 import { coverArt } from './ui/cover';
 import { formatTime, h, icon, iconButton, isIos, isStandalone, pickFiles, setIcon } from './ui/dom';
+import { fitText, soften } from './ui/fit';
 import { LyricsView } from './ui/lyrics';
 import { toast } from './ui/panels';
 import * as dialogs from './ui/dialogs';
@@ -42,11 +43,13 @@ export class App {
   private wakeLock: WakeLockSentinel | null = null;
 
   private home = h('main', { class: 'home' });
+  private tools!: HTMLElement;
   private player = h('main', { class: 'player', hidden: true });
   private cover = h('div', { class: 'cover' });
   private title = h('h1', { class: 'title' });
   private artist = h('p', { class: 'artist' });
   private album = h('p', { class: 'album' });
+  private meta = h('div', { class: 'meta' }, this.title, this.artist, this.album);
   private message = h('div', { class: 'message', hidden: true });
   private btnPrev = iconButton('prev', 'Попередня', () => void this.active?.previous());
   private btnPlay = iconButton('play', 'Грати', () => this.togglePlay(), 'main');
@@ -58,6 +61,7 @@ export class App {
   private scrub = h('div', { class: 'scrub' }, this.bar, h('div', { class: 'times' }, this.now, this.total));
   private transport = h('div', { class: 'transport' }, this.buttons, this.scrub);
   private btnMode = iconButton('layout', 'Розташування', () => this.toggleMode());
+  private btnText = iconButton('lines', 'Текст пісні', () => dialogs.openSongText(this));
   private btnFull = iconButton('expand', 'На весь екран', () => void this.toggleFullscreen());
   private btnQueue = iconButton('queue', 'Черга', () => dialogs.openQueue(this));
 
@@ -72,17 +76,16 @@ export class App {
       h('span', { class: 'tools-gap' }),
       h('div', { class: 'pill' },
         this.btnQueue,
-        iconButton('lines', 'Текст пісні', () => dialogs.openSongText(this)),
+        this.btnText,
         this.btnMode,
         this.btnFull,
         iconButton('settings', 'Налаштування', () => openSettings(this)),
       ),
     );
-    this.btnFull.hidden = !document.fullscreenEnabled;
-    const meta = h('div', { class: 'meta' }, this.title, this.artist, this.album);
+    this.tools = tools;
     this.player.append(
       this.cover,
-      meta,
+      this.meta,
       this.transport,
       h('div', { class: 'stage' }, this.lyrics.el, this.message),
       tools,
@@ -126,6 +129,8 @@ export class App {
     });
     this.applyMode();
     this.applyStyle();
+    new ResizeObserver(() => this.fit()).observe(this.root);
+    void document.fonts?.ready.then(() => this.fit());
     this.bindActivity();
     this.bindKeys();
     this.bindDrop();
@@ -210,9 +215,6 @@ export class App {
   private onTrack(): void {
     const t = this.active?.track ?? null;
     if (!t) return this.showHome();
-    this.title.textContent = t.title;
-    this.artist.textContent = t.artists.join(', ');
-    this.album.textContent = t.album;
     this.album.hidden = !t.album;
     this.cover.replaceChildren(coverArt(t));
     document.title = t.artists.length ? `${t.title} · ${t.artists[0]}` : t.title;
@@ -220,6 +222,7 @@ export class App {
     this.lastSecond = -1;
     this.scrubbing = false;
     this.paintCaps();
+    this.fit();
     this.onState();
     void this.loadLyrics();
     this.showControls();
@@ -246,9 +249,9 @@ export class App {
     const idle = this.active === this.manual && (this.view === 'plain' || this.view === 'none');
     if (idle) c.control = c.seek = false;
     const show = settings.value;
-    this.btnPlay.hidden = !c.control;
-    this.btnPrev.hidden = this.btnNext.hidden = !c.skip;
-    this.buttons.hidden = !show.showButtons || (!c.control && !c.skip);
+    this.btnPlay.hidden = !c.control || !show.showPlay;
+    this.btnPrev.hidden = this.btnNext.hidden = !c.skip || !show.showSkip;
+    this.buttons.hidden = !show.showButtons || (this.btnPlay.hidden && this.btnNext.hidden);
     this.bar.disabled = !c.seek;
     this.scrub.hidden = !show.showProgress || idle || !this.active?.state().duration;
     this.transport.classList.toggle('empty', this.buttons.hidden && this.scrub.hidden);
@@ -263,6 +266,11 @@ export class App {
     has.toggle('keep-bar', keep.buttons || keep.progress);
     this.lyrics.canSeek = c.seek;
     this.btnQueue.hidden = this.active !== this.local;
+    // До реклами й подкастів текстів не додають, тому й кнопки нема.
+    this.btnText.hidden = !show.showTextBtn || (this.active?.track?.kind ?? 'song') !== 'song';
+    this.btnMode.hidden = !show.showModeBtn;
+    this.btnFull.hidden = !show.showFullBtn || !document.fullscreenEnabled;
+    this.fit();
   }
 
   togglePlay(): void {
@@ -351,14 +359,20 @@ export class App {
 
   private async lookup(track: Track, signal?: AbortSignal): Promise<LyricsRecord | null> {
     const cached = await db.get<LyricsRecord>('cache', cacheKey(track)).catch(() => undefined);
-    if (cached?.pinned) return cached;
+    if (cached?.pinned && cached.source !== 'own') return cached;
+    if (cached?.pinned) {
+      // Вибрано власний текст: показуємо його теперішню версію, а не копію з моменту вибору.
+      const mine = await db.get<LyricsRecord>('own', songKey(cached.title, cached.artist)).catch(() => undefined);
+      if (mine) return { ...mine, pinned: true };
+      await db.remove('cache', cached.key).catch(() => {});
+    }
     const own = await findOwn(track.title, track.artists).catch(() => null);
     if (own) return own;
     const embedded = track.embedded?.trim() ? embeddedRecord(track) : null;
     if (embedded?.synced) return embedded;
     // Текст без часу час від часу шукаємо знову: могли додати синхронізований.
     const stale = cached && !cached.synced && !cached.instrumental && Date.now() - cached.savedAt > 7 * 864e5;
-    if (cached && !stale) return cached;
+    if (cached && !cached.pinned && !stale) return cached;
     if (PREVIEW) return embedded ?? cached ?? null;
     try {
       const found = await findLyrics(track, signal);
@@ -468,6 +482,11 @@ export class App {
     return rec;
   }
 
+  async removeOwn(r: LyricsRecord): Promise<void> {
+    await db.remove('own', songKey(r.title, r.artist));
+    await this.loadLyrics();
+  }
+
   async setOffset(ms: number): Promise<void> {
     this.offset = Math.max(-30_000, Math.min(30_000, Math.round(ms)));
     this.lyrics.update(this.lyricTime());
@@ -501,11 +520,14 @@ export class App {
       'text-font': FONTS[s.font], 'text-case': s.caps ? 'uppercase' : 'none', 'text-width': s.textWidth, margins: s.margins,
       lyric: s.color === 'white' ? '#fff' : s.color === 'own' ? s.colorOwn : 'var(--accent)',
       glow: `${Math.round(s.glow * 16)}%`, shadow: s.shadow, move: s.motion,
+      dimmed: s.restColor === 'same' ? 'var(--lyric)' : s.restColor === 'own' ? s.restOwn : 'var(--accent)',
+      'cover-round': s.coverRound, 'cover-shadow': s.coverShadow, 'bar-h': `${s.barHeight}px`, 'bar-fill': s.barColor === 'cover' ? 'var(--accent)' : '#fff',
       'cover-size': s.coverSize, 'meta-size': s.metaSize, ui: s.buttons, 'glass-k': s.glass,
     };
     for (const [k, v] of Object.entries(vars)) st.setProperty(`--${k}`, String(v));
     const d = document.documentElement;
     d.dataset.align = s.align;
+    d.dataset.place = s.textPlace === 'auto' ? s.align : s.textPlace;
     d.classList.toggle('calm', s.calm);
     d.classList.toggle('solid', s.solid);
     const p = this.player.dataset;
@@ -514,6 +536,8 @@ export class App {
     p.meta = s.metaAlign;
     p.btns = s.btnAlign;
     p.v = s.vAlign;
+    p.ctl = s.ctl;
+    p.btn = s.btnStyle;
     const has = this.player.classList;
     has.toggle('stack', s.stack);
     has.toggle('no-cover', !s.showCover);
@@ -521,8 +545,44 @@ export class App {
     has.toggle('no-album', !s.showAlbum);
     has.toggle('no-buttons', !s.showButtons);
     has.toggle('no-progress', !s.showProgress);
+    has.toggle('no-times', !s.showTimes);
     has.toggle('no-dots', !s.dots);
     if (s.font === 'own') void loadOwnFont();
+  }
+
+  /** Вписує назви, лишає обкладинці стільки місця, скільки вільно, і каже рядкам, де кнопки. */
+  private fit(): void {
+    const t = this.active?.track;
+    if (this.atHome || !t || !this.player.clientWidth) return;
+    const s = settings.value;
+    const W = innerWidth;
+    const H = innerHeight;
+    const wide = W >= H;
+    const low = wide && H <= 500;
+    const cover = s.mode === 'cover';
+    const fitMeta = () => {
+      fitText(this.title, t.title, cover ? (low ? 2 : 3) : 1, 0.7, bareTitle(t.title));
+      fitText(this.artist, t.artists.join(', '), cover && !low ? 2 : 1, 0.8);
+      if (t.album && s.showAlbum && cover) fitText(this.album, t.album, low ? 1 : 2, 0.85);
+    };
+    const top = this.tools.offsetTop + this.tools.offsetHeight;
+    fitMeta();
+    if (cover && wide) {
+      // Ширина назви залежить від обкладинки, а обкладинка — від висоти назви, тож уточнюємо двічі.
+      for (let i = 0; i < 2; i++) {
+        const spare = s.vAlign === 'top' ? top + 16 : s.vAlign === 'bottom' ? 46 : low ? 20 : 32;
+        this.player.style.setProperty('--rest', `${this.meta.offsetHeight + this.transport.offsetHeight + spare}px`);
+        fitMeta();
+      }
+    }
+    const bar = this.transport.classList.contains('empty') && !s.showMeta && !s.showCover ? 0 : this.transport.offsetHeight + 12;
+    const up = s.ctl === 'top';
+    // Краї, під якими рядки тануть, щоб не заїжджати під кнопки.
+    const m1 = cover && !wide ? 0 : up && !cover ? this.transport.offsetHeight : top;
+    const m2 = cover || up ? 0 : bar;
+    this.player.style.setProperty('--m1', `${m1}px`);
+    this.player.style.setProperty('--m2', `${m2}px`);
+    this.lyrics.setPads(m1 + 26, m2 + 26);
   }
 
   /** Панель налаштувань закрила низ екрана: текст переїжджає вище, щоб зміни було видно. */
@@ -564,6 +624,7 @@ export class App {
     this.atHome = false;
     this.home.hidden = true;
     this.player.hidden = false;
+    this.fit();
     this.showControls();
     this.kick();
   }
@@ -583,15 +644,21 @@ export class App {
   }
 
   private onSpotifyStatus(s: SpotifyStatus): void {
-    if (s.kind === 'signin') toast(s.message);
+    if (s.kind === 'signin') toast(s.message, 12_000, { label: 'Увійти', run: () => dialogs.openSpotify(this) });
+    // На екрані пісні стану Spotify не видно, тож про розрив кажемо підказкою.
+    if (!this.atHome && this.active === this.spotify) {
+      if (s.kind === 'offline') toast('Немає зв’язку зі Spotify, пробую ще. Текст поки йде сам.');
+      else if (s.kind === 'limited') toast('Spotify просить зачекати. Текст поки йде сам.');
+      else if (s.kind === 'forbidden') toast('Spotify не пускає цей акаунт. Додай його в User Management.', 7000);
+    }
     if (this.atHome) this.renderHome();
-    dialogs.refreshSpotify(this);
+    dialogs.refreshSpotify();
   }
 
   private renderHome(): void {
     const s = this.spotify;
     const card = (ic: Parameters<typeof icon>[0], title: string, text: string, onclick: () => void, cls = '') =>
-      h('button', { type: 'button', class: `card ${cls}`, onclick }, icon(ic), h('span', { class: 'card-text' }, h('b', {}, title), h('span', {}, text)), icon('chevron'));
+      h('button', { type: 'button', class: `card ${cls}`, onclick }, icon(ic), h('span', { class: 'card-text' }, h('b', {}, soften(title)), h('span', {}, soften(text))), icon('chevron'));
     const sp: Record<SpotifyStatus['kind'], string> = {
       off: 'Текст сам іде за піснею, що грає у твоєму Spotify.',
       connecting: 'З’єднуюся…',
@@ -612,7 +679,7 @@ export class App {
         PREVIEW
           ? h('p', { class: 'home-tip' }, 'Це попередній перегляд. Тут працюють приклад, свої файли й тексти; Spotify і пошук запрацюють після публікації сайту.')
           : live
-          ? card('wave', live.title, `${live.artists.join(', ')} · зараз у Spotify`, () => this.use(s), 'live')
+          ? card('wave', bareTitle(live.title), `${live.artists.join(', ')} · зараз у Spotify`, () => this.use(s), 'live')
           : card('wave', s.status.kind === 'off' || s.status.kind === 'signin' ? 'Підключити Spotify' : 'Spotify', sp[s.status.kind], () => dialogs.openSpotify(this)),
         localTrack
           ? card('file', localTrack.title, 'Повернутися до своїх файлів', () => this.use(this.local), 'live')

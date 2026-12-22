@@ -11,8 +11,18 @@ export const CHOICES = {
   vAlign: ['top', 'center', 'bottom'],
   align: ['left', 'center', 'right'],
   font: ['system', 'rounded', 'serif', 'mono', 'own'],
+  /** Де стоїть вузька колонка тексту; auto — там, куди вирівняно рядки. */
+  textPlace: ['auto', 'left', 'center', 'right'],
   color: ['white', 'cover', 'own'],
-  bgStyle: ['flow', 'spin', 'color', 'own', 'black'],
+  /** Колір неактивних рядків. */
+  restColor: ['same', 'cover', 'own'],
+  lineAnim: ['spring', 'smooth', 'fade', 'none'],
+  bgStyle: ['flow', 'spin', 'grad', 'color', 'own', 'black'],
+  bgGrad: ['cover', 'own'],
+  /** Де кнопки й смужка часу. */
+  ctl: ['bottom', 'top'],
+  btnStyle: ['plain', 'glass', 'solid', 'line'],
+  barColor: ['white', 'cover'],
   swipe: ['mode', 'skip', 'off'],
 } as const;
 type Choices = { [K in keyof typeof CHOICES]: (typeof CHOICES)[K][number] };
@@ -23,6 +33,8 @@ export type Font = Choices['font'];
 /** Межі повзунків: [найменше, найбільше, крок]. */
 export const RANGES = {
   coverSize: [0.4, 1.6, 0.05],
+  coverRound: [0, 3, 0.1],
+  coverShadow: [0, 2, 0.1],
   metaSize: [0.7, 1.6, 0.05],
   margins: [0.2, 2.5, 0.1],
   textWidth: [0.4, 1, 0.05],
@@ -46,6 +58,8 @@ export const RANGES = {
   bgColors: [0, 2, 0.1],
   bgZoom: [0.4, 2.5, 0.1],
   bgVignette: [0, 2, 0.1],
+  bgAngle: [0, 345, 15],
+  barHeight: [2, 16, 1],
   buttons: [0.8, 1.3, 0.05],
   glass: [0, 1, 0.05],
   hideAfter: [0, 20, 1],
@@ -61,6 +75,16 @@ interface Flags {
   showAlbum: boolean;
   showButtons: boolean;
   showProgress: boolean;
+  showPlay: boolean;
+  showSkip: boolean;
+  showTimes: boolean;
+  showTextBtn: boolean;
+  showModeBtn: boolean;
+  showFullBtn: boolean;
+  /** Чи рухається тло. */
+  bgMove: boolean;
+  /** Не дає тлу стати таким світлим, що білий текст зникне. */
+  bgSafe: boolean;
   caps: boolean;
   hidePast: boolean;
   dots: boolean;
@@ -76,33 +100,42 @@ interface Flags {
   solid: boolean;
   /** Окреме розташування для горизонтального положення. */
   split: boolean;
+  /** Окремі не лише розташування й кнопки, а й шрифт, кольори, рядки та тло. */
+  splitAll: boolean;
 }
 interface Colors {
   colorOwn: string;
+  restOwn: string;
   bgOwn: string;
+  bgOwn2: string;
 }
 export type Settings = Choices & Numbers & Flags & Colors;
 export type Key = keyof Settings;
 
-/** Не входить у стилі: стосується пристрою та звичок, а не вигляду. */
-const PERSONAL = ['latency', 'calm', 'solid', 'awake', 'swipe', 'tapSeek', 'hideAfter', 'keepButtons', 'keepProgress', 'keepMeta', 'keepTools', 'timeLeft', 'split', 'lead', 'buttons'] as const satisfies readonly Key[];
+/** Стосується пристрою та звичок, а не вигляду: у пресети не входить ніколи. */
+const DEVICE = ['latency', 'calm', 'solid', 'awake', 'swipe', 'tapSeek', 'split', 'splitAll', 'lead'] as const satisfies readonly Key[];
+/** У власні пресети входить, але готовий пресет без цих ключів їх не чіпає. */
+const HABIT = ['hideAfter', 'keepButtons', 'keepProgress', 'keepMeta', 'keepTools', 'timeLeft', 'buttons'] as const satisfies readonly Key[];
 /** Те, що може відрізнятися для вертикального й горизонтального положення. */
 export const PLACE = [
-  'mode', 'side', 'stack', 'shape', 'coverSize', 'metaSize', 'metaAlign', 'btnAlign', 'vAlign', 'showCover', 'showMeta', 'showAlbum', 'showButtons', 'showProgress',
-  'margins', 'textWidth', 'anchor', 'align', 'size', 'spacing', 'lineHeight', 'neighbors',
+  'mode', 'side', 'stack', 'shape', 'coverSize', 'coverRound', 'coverShadow', 'metaSize', 'metaAlign', 'btnAlign', 'vAlign', 'showCover', 'showMeta', 'showAlbum', 'showButtons', 'showProgress',
+  'showPlay', 'showSkip', 'showTimes', 'showTextBtn', 'showModeBtn', 'showFullBtn', 'ctl', 'btnStyle', 'buttons', 'barHeight', 'hideAfter', 'keepButtons', 'keepProgress', 'keepMeta', 'keepTools',
+  'margins', 'textWidth', 'textPlace', 'anchor', 'align', 'size', 'weight', 'spacing', 'lineHeight', 'neighbors',
 ] as const satisfies readonly Key[];
 
 export function defaults(): Settings {
   const phone = typeof screen !== 'undefined' && Math.min(screen.width, screen.height) < 600;
   return {
-    mode: phone ? 'text' : 'cover', side: 'start', stack: false, shape: 'round', coverSize: 1, metaSize: 1, metaAlign: 'left', btnAlign: 'center', vAlign: 'center',
+    mode: phone ? 'text' : 'cover', side: 'start', stack: false, shape: 'round', coverSize: 1, coverRound: 1, coverShadow: 1, metaSize: 1, metaAlign: 'left', btnAlign: 'center', vAlign: 'center',
     showCover: true, showMeta: true, showAlbum: true, showButtons: true, showProgress: true,
-    margins: 1, textWidth: 1, anchor: 0.42,
+    showPlay: true, showSkip: true, showTimes: true, showTextBtn: true, showModeBtn: true, showFullBtn: true,
+    ctl: 'bottom', btnStyle: 'plain', barHeight: 6, barColor: 'white',
+    margins: 1, textWidth: 1, textPlace: 'auto', anchor: 0.42,
     align: 'left', font: 'system', size: 1, weight: 700, spacing: 1, lineHeight: 1.15, tracking: -0.02, caps: false,
-    color: 'white', colorOwn: '#ffd9a0', neighbors: 5, hidePast: false, dim: 0.45, blur: 1, grow: 0.05, glow: 1, shadow: 0, dots: true, motion: 1, lead: 150,
-    bgStyle: 'flow', bgOwn: '#1d3b4a', bgSpeed: 1, bgBlur: 0.6, bgBrightness: 0.6, bgColors: 1, bgZoom: 1, bgVignette: 1,
+    color: 'white', colorOwn: '#ffd9a0', restColor: 'same', restOwn: '#9fb4c0', neighbors: 5, hidePast: false, dim: 0.45, blur: 1, grow: 0.05, glow: 1, shadow: 0, dots: true, motion: 1, lineAnim: 'spring', lead: 150,
+    bgStyle: 'flow', bgOwn: '#1d3b4a', bgOwn2: '#7a3b5e', bgGrad: 'cover', bgAngle: 150, bgMove: true, bgSafe: true, bgSpeed: 1, bgBlur: 0.6, bgBrightness: 0.6, bgColors: 1, bgZoom: 1, bgVignette: 1,
     buttons: 1, glass: 0.4, hideAfter: 4, keepButtons: false, keepProgress: false, keepMeta: false, keepTools: false, swipe: 'mode', tapSeek: true, timeLeft: false, awake: true,
-    latency: 0, calm: false, solid: false, split: false,
+    latency: 0, calm: false, solid: false, split: false, splitAll: false,
   };
 }
 
@@ -123,14 +156,20 @@ export function clean(raw: unknown): Partial<Settings> {
   return out as Partial<Settings>;
 }
 
-const pick = (s: Partial<Settings>, test: (k: Key) => boolean) =>
+const pick = (s: Partial<Settings>, test: (k: Key) => boolean): Partial<Settings> =>
   Object.fromEntries(Object.entries(s).filter(([k]) => test(k as Key))) as Partial<Settings>;
-const personal = (k: Key) => (PERSONAL as readonly Key[]).includes(k);
-const placed = (k: Key) => (PLACE as readonly Key[]).includes(k);
+const has = (list: readonly Key[]) => (k: Key) => list.includes(k);
+const device = has(DEVICE);
+const habit = has(HABIT);
+const placed = has(PLACE);
+/** Усе, що можна покласти в пресет. */
+const visual = (k: Key) => !device(k);
 
 export interface Style {
   name: string;
   look: Partial<Settings>;
+  /** Окремий вигляд для горизонтального положення. */
+  wide?: Partial<Settings>;
 }
 
 export const PRESETS: Style[] = [
@@ -138,14 +177,17 @@ export const PRESETS: Style[] = [
   { name: 'Кіно', look: { mode: 'text', align: 'center', size: 1.2, weight: 600, neighbors: 1, blur: 0.5, dim: 0.35, anchor: 0.48, spacing: 1.8, bgBrightness: 0.45, bgVignette: 1.8 } },
   { name: 'Караоке', look: { mode: 'text', align: 'center', size: 1.15, weight: 900, neighbors: 2, blur: 0, dim: 0.55, grow: 0.25, color: 'cover', anchor: 0.45, glow: 2 } },
   { name: 'Платівка', look: { mode: 'cover', shape: 'vinyl', stack: true, metaAlign: 'center', bgStyle: 'spin', bgBlur: 0.35, bgBrightness: 0.45 } },
-  { name: 'Книжка', look: { font: 'serif', size: 0.8, weight: 500, lineHeight: 1.3, tracking: 0, spacing: 0.8, neighbors: 10, blur: 0, dim: 0.5, grow: 0, glow: 0, bgStyle: 'color', bgBrightness: 0.45 } },
+  { name: 'Книжка', look: { font: 'serif', size: 0.8, weight: 500, lineHeight: 1.3, tracking: 0, spacing: 0.8, neighbors: 10, blur: 0, dim: 0.5, grow: 0, glow: 0, lineAnim: 'smooth', bgStyle: 'color', bgBrightness: 0.45 } },
   { name: 'Ніч', look: { mode: 'text', weight: 600, neighbors: 3, blur: 0.5, dim: 0.3, glow: 0, color: 'cover', bgStyle: 'black' } },
+  { name: 'Захід', look: { bgStyle: 'grad', bgGrad: 'own', bgOwn: '#f0644b', bgOwn2: '#2b1d5c', bgAngle: 165, bgBrightness: 0.75, restColor: 'own', restOwn: '#ffc9a8', blur: 0.3, dim: 0.6, btnStyle: 'solid' } },
+  { name: 'Плакат', look: { mode: 'text', caps: true, size: 1.35, weight: 900, lineHeight: 0.95, tracking: -0.03, neighbors: 1, blur: 0, dim: 0.25, grow: 0, glow: 0, lineAnim: 'none', bgStyle: 'grad', bgGrad: 'cover', bgBrightness: 0.7, btnStyle: 'line' } },
+  { name: 'Галерея', look: { mode: 'cover', stack: true, coverSize: 1.2, coverRound: 0.3, coverShadow: 1.8, metaAlign: 'center', align: 'center', size: 0.85, neighbors: 1, lineAnim: 'fade', ctl: 'bottom', btnStyle: 'glass', bgBrightness: 0.5 } },
 ];
 
 const KEY = 'spivnyk.settings';
 const WIDE = 'spivnyk.settings.wide';
 const STYLES = 'spivnyk.styles';
-const MAX_STYLES = 30;
+const MAX_STYLES = 60;
 type Listener = (s: Settings, changed: Key | null) => void;
 
 const read = (key: string): unknown => {
@@ -160,7 +202,7 @@ export class SettingsStore {
   /** Те, що діє зараз, з урахуванням положення екрана. */
   value: Settings;
   styles: Style[];
-  /** Налаштування до застосування стилю, щоб можна було повернутися. */
+  /** Налаштування до застосування пресета чи скидання, щоб можна було повернутися. */
   undo: { base: Settings; wide: Partial<Settings> } | null = null;
   private base: Settings;
   private wide: Partial<Settings>;
@@ -169,11 +211,9 @@ export class SettingsStore {
 
   constructor() {
     this.base = { ...defaults(), ...clean(read(KEY)) };
-    this.wide = pick(clean(read(WIDE)), placed);
+    this.wide = pick(clean(read(WIDE)), visual);
     const saved = read(STYLES);
-    this.styles = (Array.isArray(saved) ? saved : [])
-      .filter((s) => typeof s?.name === 'string')
-      .map((s) => ({ name: s.name.slice(0, 40), look: pick(clean(s.look), (k) => !personal(k)) }));
+    this.styles = (Array.isArray(saved) ? saved : []).map(toStyle).filter((x) => x !== null).slice(0, MAX_STYLES);
     this.value = this.merge();
     this.landscape?.addEventListener('change', () => this.base.split && this.refresh(null));
   }
@@ -182,23 +222,34 @@ export class SettingsStore {
     return this.landscape?.matches ?? false;
   }
 
-  set<K extends Key>(key: K, v: Settings[K]): void {
-    if (this.value[key] === v) return;
-    if (key === 'split') this.resplit(v as boolean);
-    else if (this.base.split && this.isWide && placed(key)) this.wide[key] = v;
-    else this.base[key] = v;
-    this.save();
-    this.refresh(key === 'split' ? null : key);
+  /** Чи зберігається цей ключ окремо для горизонтального положення. */
+  private apart(k: Key): boolean {
+    return this.base.splitAll ? visual(k) : placed(k);
+  }
+  private get inWide(): boolean {
+    return this.base.split && this.isWide;
   }
 
-  /** Стиль міняє лише вигляд; усе, чого в ньому нема, стає типовим. */
-  apply(look: Partial<Settings>): void {
+  set<K extends Key>(key: K, v: Settings[K]): void {
+    if (this.value[key] === v) return;
+    if (key === 'split' || key === 'splitAll') this.resplit(key, v as boolean);
+    else if (this.inWide && this.apart(key)) this.wide[key] = v;
+    else this.base[key] = v;
+    this.save();
+    this.refresh(key === 'split' || key === 'splitAll' ? null : key);
+  }
+
+  /** Пресет міняє лише вигляд; усе, чого в ньому нема, стає типовим, а звички лишаються. */
+  apply(look: Partial<Settings>, wide?: Partial<Settings>): void {
     this.remember();
-    const mode = this.value.mode;
-    const next = { ...pick(defaults(), (k) => !personal(k)), mode, ...pick(clean(look), (k) => !personal(k)) };
-    if (this.base.split && this.isWide) {
-      Object.assign(this.base, pick(next, (k) => !placed(k)));
-      this.wide = pick(next, placed);
+    const next = full(look, this.value.mode);
+    if (wide) {
+      const w = pick(clean(wide), visual);
+      Object.assign(this.base, next, { split: true, splitAll: Object.keys(w).some((k) => !placed(k as Key)) });
+      this.wide = pick({ ...next, ...w }, (k) => this.apart(k));
+    } else if (this.inWide) {
+      Object.assign(this.base, pick(next, (k) => !this.apart(k)));
+      this.wide = { ...this.wide, ...pick(next, (k) => this.apart(k)) };
     } else Object.assign(this.base, next);
     this.save();
     this.refresh(null);
@@ -208,14 +259,12 @@ export class SettingsStore {
     this.remember();
     const std = defaults();
     if (keys) {
-      for (const k of keys) {
-        if (this.base.split && this.isWide && placed(k)) delete this.wide[k];
-        else (this.base as unknown as Record<string, unknown>)[k] = std[k];
-      }
+      const own = (k: Key) => this.inWide && this.apart(k);
+      Object.assign(this.base, pick(std, (k) => keys.includes(k) && !own(k)));
       // У горизонтальному профілі типове значення записуємо явно, бо інакше візьметься вертикальне.
-      if (this.base.split && this.isWide) this.wide = { ...pick(std, (k) => placed(k) && keys.includes(k)), ...this.wide };
+      Object.assign(this.wide, pick(std, (k) => keys.includes(k) && own(k)));
     } else {
-      this.base = { ...std, mode: this.value.mode };
+      this.base = std;
       this.wide = {};
     }
     this.save();
@@ -230,20 +279,58 @@ export class SettingsStore {
     this.refresh(null);
   }
 
-  look(): Partial<Settings> {
-    return pick(this.value, (k) => !personal(k));
+  /** Теперішній вигляд, готовий до збереження. */
+  look(): Omit<Style, 'name'> {
+    const look = pick(this.base, visual);
+    return this.base.split ? { look, wide: pick(this.wide, (k) => this.apart(k)) } : { look };
   }
 
-  saveStyle(name: string, look = this.look()): boolean {
-    const others = this.styles.filter((s) => s.name !== name);
-    if (others.length >= MAX_STYLES) return false;
-    this.styles = [...others, { name, look: pick(clean(look), (k) => !personal(k)) }];
-    return this.store(STYLES, this.styles);
+  /** Чи саме так зараз виглядає екран. */
+  isNow(s: Omit<Style, 'name'>): boolean {
+    const own = { ...s.look, ...(this.isWide ? s.wide : {}) };
+    const want = { ...pick(this.value, habit), ...full(own, this.value.mode) };
+    return (Object.keys(want) as Key[]).every((k) => want[k] === this.value[k]);
   }
 
-  removeStyle(name: string): void {
-    this.styles = this.styles.filter((s) => s.name !== name);
-    this.store(STYLES, this.styles);
+  /** Вільна назва: «Мій», «Мій 2», «Мій 3»… */
+  freeName(name: string, except = ''): string {
+    const base = tidy(name) || 'Мій пресет';
+    const taken = (n: string) => n !== except && [...PRESETS, ...this.styles].some((s) => s.name.toLocaleLowerCase('uk') === n.toLocaleLowerCase('uk'));
+    let n = base;
+    for (let i = 2; taken(n); i++) n = `${base.slice(0, 40 - String(i).length - 1)} ${i}`;
+    return n;
+  }
+
+  /** Додає пресет; повертає його назву або null, якщо місця нема чи пристрій не зберіг. */
+  addStyle(name: string, from: Omit<Style, 'name'> = this.look(), at = this.styles.length): string | null {
+    if (this.styles.length >= MAX_STYLES) return null;
+    const next = toStyle({ ...from, name: this.freeName(name) })!;
+    return this.keep([...this.styles.slice(0, at), next, ...this.styles.slice(at)]) ? next.name : null;
+  }
+
+  /** Записує теперішній вигляд у наявний пресет. */
+  updateStyle(name: string): boolean {
+    return this.keep(this.styles.map((s) => (s.name === name ? { name, ...this.look() } : s)));
+  }
+
+  renameStyle(name: string, to: string): string | null {
+    const next = this.freeName(to || name, name);
+    return this.keep(this.styles.map((s) => (s.name === name ? { ...s, name: next } : s))) ? next : null;
+  }
+
+  duplicateStyle(name: string): string | null {
+    const i = this.styles.findIndex((s) => s.name === name);
+    return i < 0 ? null : this.addStyle(`${name.slice(0, 34)} копія`, this.styles[i], i + 1);
+  }
+
+  removeStyle(name: string): boolean {
+    return this.keep(this.styles.filter((s) => s.name !== name));
+  }
+
+  private keep(styles: Style[]): boolean {
+    if (!this.store(STYLES, styles)) return false;
+    this.styles = styles;
+    return true;
   }
 
   /** Повертає функцію, яка відписує. */
@@ -256,18 +343,25 @@ export class SettingsStore {
     this.undo = { base: { ...this.base }, wide: { ...this.wide } };
   }
 
-  private resplit(on: boolean): void {
-    // Вмикаємо: обидва положення починають з однакового. Вимикаємо: лишається те, що на екрані.
-    if (on) this.wide = pick(this.base, placed);
+  private resplit(key: 'split' | 'splitAll', on: boolean): void {
+    const before = (k: Key) => this.apart(k);
+    if (key === 'split') {
+      // Вмикаємо: обидва положення починають з однакового. Вимикаємо: лишається те, що на екрані.
+      if (on) this.wide = pick(this.base, before);
+      else {
+        Object.assign(this.base, pick(this.value, before));
+        this.wide = {};
+      }
+    } else if (on) this.wide = { ...pick(this.base, visual), ...pick(this.wide, placed) };
     else {
-      Object.assign(this.base, pick(this.value, placed));
-      this.wide = {};
+      Object.assign(this.base, pick(this.value, (k) => visual(k) && !placed(k)));
+      this.wide = pick(this.wide, placed);
     }
-    this.base.split = on;
+    this.base[key] = on;
   }
 
   private merge(): Settings {
-    return { ...this.base, ...(this.base.split && this.isWide ? this.wide : {}) };
+    return { ...this.base, ...(this.inWide ? pick(this.wide, (k) => this.apart(k)) : {}) };
   }
 
   private refresh(key: Key | null): void {
@@ -290,14 +384,55 @@ export class SettingsStore {
   }
 }
 
-// ---------- код стилю, яким можна поділитися ----------
+/** Повний вигляд пресета: чого в ньому нема, те типове; звички — лише якщо записані. */
+function full(look: Partial<Settings>, mode: Mode): Partial<Settings> {
+  return { ...pick(defaults(), (k) => visual(k) && !habit(k)), mode, ...pick(clean(look), visual) };
+}
+
+const tidy = (name: string) => name.replace(/[\s\p{Cc}]+/gu, ' ').trim().slice(0, 40).trim();
+
+/** Пресет із чужих або старих даних; null, якщо це не пресет. */
+function toStyle(raw: unknown): Style | null {
+  const s = raw as Partial<Style> | null;
+  if (!s || typeof s !== 'object' || typeof s.name !== 'string' || !tidy(s.name) || !s.look || typeof s.look !== 'object' || Array.isArray(s.look)) return null;
+  const out: Style = { name: tidy(s.name), look: pick(clean(s.look), visual) };
+  if (s.wide && typeof s.wide === 'object') out.wide = pick(clean(s.wide), visual);
+  return out;
+}
+
+// ---------- файл пресетів ----------
+
+const FILE_KIND = 'presets';
+
+export function stylesToFile(styles: Style[]): string {
+  return JSON.stringify({ app: 'spivnyk', kind: FILE_KIND, version: 1, presets: styles }, null, 1);
+}
+
+export type FileResult = { styles: Style[]; skipped: number } | { error: string };
+
+/** Читає файл пресетів; пошкоджені записи пропускає, а чужий файл відхиляє з поясненням. */
+export function stylesFromFile(text: string): FileResult {
+  let raw: { app?: unknown; kind?: unknown; presets?: unknown; own?: unknown } | null;
+  try {
+    raw = JSON.parse(text.replace(/^\uFEFF/, ''));
+  } catch {
+    return { error: 'Файл пошкоджено: його не вдалося прочитати. Збережи його ще раз на тому пристрої, де він працював.' };
+  }
+  if (raw?.app === 'spivnyk' && Array.isArray(raw.own)) return { error: 'Це копія текстів, а не пресети. Відкрий її в «Мої тексти» → «Відновити з копії».' };
+  if (raw?.app !== 'spivnyk' || raw.kind !== FILE_KIND || !Array.isArray(raw.presets)) return { error: 'Це не файл пресетів «Співника».' };
+  const styles = raw.presets.map(toStyle).filter((s) => s !== null);
+  if (!styles.length) return { error: 'У цьому файлі немає жодного цілого пресета.' };
+  return { styles, skipped: raw.presets.length - styles.length };
+}
+
+// ---------- код пресета, яким можна поділитися ----------
 
 const MARK = 'spivnyk1:';
 
 export function encodeStyle(s: Style): string {
   const std = defaults();
-  const look = Object.fromEntries(Object.entries(s.look).filter(([k, v]) => k === 'mode' || std[k as Key] !== v));
-  const bytes = new TextEncoder().encode(JSON.stringify({ name: s.name, look }));
+  const look = Object.fromEntries(Object.entries(s.look).filter(([k, v]) => k === 'mode' || habit(k as Key) || std[k as Key] !== v));
+  const bytes = new TextEncoder().encode(JSON.stringify({ name: s.name, look, wide: s.wide }));
   return MARK + btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 }
 
@@ -307,7 +442,7 @@ export function decodeStyle(code: string): Style | null {
   try {
     const bytes = Uint8Array.from(atob(body.slice(MARK.length).replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
     const raw = JSON.parse(new TextDecoder().decode(bytes)) as { name?: unknown; look?: unknown };
-    return { name: String(raw.name || 'Стиль').slice(0, 40), look: pick(clean(raw.look), (k) => !personal(k)) };
+    return toStyle({ ...raw, name: String(raw.name || 'Стиль') });
   } catch {
     return null;
   }

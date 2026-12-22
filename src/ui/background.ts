@@ -14,7 +14,7 @@ const FADE_MS = 1800;
 
 const VERT = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
 const FRAG = `precision highp float;
-uniform sampler2D a,b;uniform vec2 res;uniform float t,k,bright,kind,sat,zoom,vig;uniform vec3 flat_;
+uniform sampler2D a,b;uniform vec2 res;uniform float t,k,bright,kind,sat,zoom,vig;uniform vec3 flat_,flat2;uniform vec2 dir;uniform float safe;
 mat2 rot(float x){float c=cos(x),s=sin(x);return mat2(c,-s,s,c);}
 // Уся обкладинка обертається навколо центру.
 vec3 disc(sampler2D s,vec2 p){
@@ -36,7 +36,11 @@ void main(){
   vec2 q=(gl_FragCoord.xy-.5*res)/max(res.x,res.y);
   vec2 p=q/zoom;
   vec3 c;
-  if(kind>1.5)c=flat_;
+  if(kind>2.5){
+    // Градієнт: проєкція на напрямок, розтягнута так, щоб краї екрана були чистими кольорами.
+    vec2 h=.5*res/max(res.x,res.y);
+    c=mix(flat_,flat2,smoothstep(0.,1.,.5+.5*dot(q,dir)/dot(h,abs(dir))));
+  }else if(kind>1.5)c=flat_;
   else{
     c=scene(a,p,0.);
     if(k<1.)c=mix(scene(b,p,2.),c,smoothstep(0.,1.,k));
@@ -45,12 +49,17 @@ void main(){
   c=max(vec3(0.),mix(vec3(l),c,1.35*sat))*bright*1.15;
   l=dot(c,vec3(.299,.587,.114));
   c/=1.+l*l*1.7*(1.-bright*.45);
+  // Найсвітліше притишуємо, щоб білий текст читався і на білій обкладинці.
+  l=dot(c,vec3(.299,.587,.114));
+  float cap=mix(.2,.42,bright),knee=cap*.6;
+  if(safe>.5&&l>knee)c*=(knee+(cap-knee)*(1.-exp(-(l-knee)/(cap-knee))))/l;
   c*=max(0.,1.-.7*vig*dot(q,q));
   c+=(hash(gl_FragCoord.xy)-.5)/170.*step(.001,l);
   gl_FragColor=vec4(c,1.);
 }`;
 
-type Cooked = { pixels: Uint8ClampedArray; average: [number, number, number] };
+type Rgb = [number, number, number];
+type Cooked = { pixels: Uint8ClampedArray; average: Rgb };
 
 export class Background {
   private gl: WebGLRenderingContext | null = null;
@@ -66,7 +75,9 @@ export class Background {
   private request = 0;
   private reduce = matchMedia('(prefers-reduced-motion: reduce)');
   playing = true;
-  private average: [number, number, number] = [60, 70, 80];
+  private average: Rgb = [60, 70, 80];
+  /** Два головні кольори обкладинки для градієнта. */
+  private pair: [Rgb, Rgb] = [[60, 70, 80], [20, 24, 30]];
 
   constructor(private canvas: HTMLCanvasElement) {
     this.raw = paintSeed('Співник');
@@ -81,7 +92,7 @@ export class Background {
     this.reduce.addEventListener('change', () => this.wake());
     settings.on((_, key) => {
       if (key === 'bgBlur' || key === null) this.upload(false);
-      if (key === 'bgStyle' || key === 'bgOwn') this.tone();
+      if (key === 'bgStyle' || key === 'bgOwn' || key === 'bgOwn2' || key === 'bgGrad') this.tone();
       this.wake();
     });
   }
@@ -102,7 +113,7 @@ export class Background {
   }
 
   private still(): boolean {
-    return this.reduce.matches || settings.value.calm || settings.value.bgSpeed === 0 || !['flow', 'spin'].includes(settings.value.bgStyle);
+    return this.reduce.matches || settings.value.calm || !settings.value.bgMove || settings.value.bgSpeed === 0 || !['flow', 'spin'].includes(settings.value.bgStyle);
   }
 
   private init(): void {
@@ -126,7 +137,7 @@ export class Background {
     const loc = gl.getAttribLocation(prog, 'p');
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    for (const u of ['a', 'b', 'res', 't', 'k', 'bright', 'kind', 'sat', 'zoom', 'vig', 'flat_']) this.uni[u] = gl.getUniformLocation(prog, u);
+    for (const u of ['a', 'b', 'res', 't', 'k', 'bright', 'kind', 'sat', 'zoom', 'vig', 'flat_', 'flat2', 'dir', 'safe']) this.uni[u] = gl.getUniformLocation(prog, u);
     this.tex = [0, 1].map(() => {
       const t = gl.createTexture()!;
       gl.bindTexture(gl.TEXTURE_2D, t);
@@ -146,6 +157,7 @@ export class Background {
   private upload(fade: boolean): void {
     const { pixels, average } = cook(this.raw, settings.value.bgBlur);
     this.average = average;
+    this.pair = twoColors(this.raw);
     this.tone();
     const gl = this.gl;
     if (!gl) return;
@@ -159,10 +171,20 @@ export class Background {
 
   /** Колір сторінки під тлом і світлий відтінок обкладинки. */
   private tone(): void {
-    const base = flat() ?? this.average;
+    const [from, to] = this.ends();
+    const base = settings.value.bgStyle === 'grad' ? (from.map((v, i) => (v + to[i]) / 2) as Rgb) : flat() ?? this.average;
     const st = document.documentElement.style;
     st.setProperty('--tone', `rgb(${base.map((v) => Math.round(v * 0.42)).join(' ')})`);
     st.setProperty('--accent', accent(this.average));
+    const css = (c: Rgb) => `rgb(${c.map(Math.round).join(' ')})`;
+    st.setProperty('--grad-a', css(this.pair[0]));
+    st.setProperty('--grad-b', css(this.pair[1]));
+  }
+
+  /** Кольори початку й кінця градієнта. */
+  private ends(): [Rgb, Rgb] {
+    const { bgGrad, bgOwn, bgOwn2 } = settings.value;
+    return bgGrad === 'own' ? [hex(bgOwn), hex(bgOwn2)] : this.pair;
   }
 
   private resize(): void {
@@ -211,24 +233,50 @@ export class Background {
     gl.uniform1f(this.uni.t, this.time);
     gl.uniform1f(this.uni.k, Math.min(1, (now - this.fadeFrom) / FADE_MS));
     const s = settings.value;
-    const solid = flat() ?? (s.bgStyle === 'color' ? this.average : null);
+    const grad = s.bgStyle === 'grad';
+    const [from, to] = this.ends();
+    const solid = grad ? from : flat() ?? (s.bgStyle === 'color' ? this.average : null);
+    const turn = (s.bgAngle * Math.PI) / 180;
     gl.uniform1f(this.uni.bright, s.bgBrightness);
-    gl.uniform1f(this.uni.kind, solid ? 2 : s.bgStyle === 'spin' ? 1 : 0);
+    gl.uniform1f(this.uni.kind, grad ? 3 : solid ? 2 : s.bgStyle === 'spin' ? 1 : 0);
     gl.uniform1f(this.uni.sat, s.bgColors);
     gl.uniform1f(this.uni.zoom, s.bgZoom);
     gl.uniform1f(this.uni.vig, s.bgVignette);
     const [r, g, b] = solid ?? [0, 0, 0];
     gl.uniform3f(this.uni.flat_, r / 255, g / 255, b / 255);
+    gl.uniform3f(this.uni.flat2, to[0] / 255, to[1] / 255, to[2] / 255);
+    gl.uniform2f(this.uni.dir, Math.sin(turn), Math.cos(turn));
+    gl.uniform1f(this.uni.safe, s.bgSafe ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 }
 
 /** Сталий колір тла, якщо людина вибрала його замість обкладинки. */
-function flat(): [number, number, number] | null {
+function flat(): Rgb | null {
   const { bgStyle, bgOwn } = settings.value;
   if (bgStyle === 'black') return [0, 0, 0];
   if (bgStyle !== 'own') return null;
-  return [1, 3, 5].map((i) => parseInt(bgOwn.slice(i, i + 2), 16)) as [number, number, number];
+  return hex(bgOwn);
+}
+
+const hex = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)) as Rgb;
+
+/** Найпоширеніший колір обкладинки й той, що найбільше від нього відрізняється. */
+function twoColors(src: ImageData): [Rgb, Rgb] {
+  const bins = new Map<number, [number, number, number, number]>();
+  for (let i = 0; i < src.data.length; i += 16) {
+    const [r, g, b] = [src.data[i], src.data[i + 1], src.data[i + 2]];
+    const k = ((r >> 5) << 6) | ((g >> 5) << 3) | (b >> 5);
+    const bin = bins.get(k) ?? [0, 0, 0, 0];
+    bin[0] += r; bin[1] += g; bin[2] += b; bin[3]++;
+    bins.set(k, bin);
+  }
+  const list = [...bins.values()].map(([r, g, b, n]) => ({ c: [r / n, g / n, b / n] as Rgb, n }));
+  const main = list.reduce((a, b) => (b.n > a.n ? b : a));
+  const far = (c: Rgb) => Math.hypot(...c.map((v, i) => v - main.c[i]));
+  const other = list.reduce((a, b) => (Math.sqrt(b.n) * far(b.c) > Math.sqrt(a.n) * far(a.c) ? b : a));
+  // Однотонна обкладинка: другий колір — темніший відтінок того самого.
+  return [main.c, far(other.c) > 40 ? other.c : (main.c.map((v) => v * 0.35) as Rgb)];
 }
 
 function canvas2d(): CanvasRenderingContext2D {
@@ -315,11 +363,11 @@ function cook(src: ImageData, amount: number): Cooked {
     }
     pixels[i + 3] = 255;
   }
-  return { pixels, average: total.map((v) => v / (TEX * TEX)) as [number, number, number] };
+  return { pixels, average: total.map((v) => v / (TEX * TEX)) as Rgb };
 }
 
 /** Світлий відтінок обкладинки для повзунків і виділень. */
-function accent([r, g, b]: [number, number, number]): string {
+function accent([r, g, b]: Rgb): string {
   const max = Math.max(r, g, b, 1);
   const lift = (v: number) => Math.round(255 * (0.42 + 0.58 * (v / max)));
   return `rgb(${lift(r)} ${lift(g)} ${lift(b)})`;

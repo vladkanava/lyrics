@@ -410,7 +410,7 @@ test.describe('вигляд', () => {
     await page.getByRole('radio', { name: 'По центру' }).click();
     await page.getByRole('radio', { name: 'Із засічками' }).click();
     await expect(line(page)).toHaveCSS('font-family', /serif/);
-    await page.getByRole('radio', { name: 'Свій', exact: true }).click();
+    await page.getByRole('radio', { name: 'Свій', exact: true }).first().click();
     await page.getByLabel('Свій колір тексту').fill('#12ab34');
     await expect(line(page)).toHaveCSS('color', 'rgb(18, 171, 52)');
     await openTab(page, 'Рядки');
@@ -424,10 +424,10 @@ test.describe('вигляд', () => {
     await expect(line(page)).toHaveCSS('color', 'rgb(18, 171, 52)');
   });
 
-  test('стилі: готовий, повернення, свій і код', async ({ page }) => {
+  test('пресети: готовий, повернення, свій і код', async ({ page }) => {
     await open(page, { position: 21, settings: { mode: 'text', size: 1.3 } });
     await expect(line(page)).toBeVisible({ timeout: 8000 });
-    await openTab(page, 'Стилі');
+    await openTab(page, 'Пресети');
     await page.getByRole('button', { name: 'Платівка' }).click();
     await expect(page.locator('.player')).toHaveAttribute('data-mode', 'cover');
     await expect(page.locator('.player')).toHaveAttribute('data-shape', 'vinyl');
@@ -435,15 +435,17 @@ test.describe('вигляд', () => {
     await btn(page, 'Повернути, як було').click();
     await expect(page.locator('.player')).toHaveAttribute('data-mode', 'text');
     expect(await css(page, ':root', '--text-size')).toBe('1.3');
-    await page.getByLabel('Назва стилю').fill('Для брата');
+    await page.getByLabel('Назва пресета').fill('Для брата');
     await btn(page, 'Зберегти').click();
     await btn(page, 'Ніч').click();
     await btn(page, 'Для брата').click();
     expect(await css(page, ':root', '--text-size')).toBe('1.3');
-    await page.getByLabel('Код стилю').fill('щось не те');
+    await page.getByLabel('Код пресета').fill('щось не те');
     await btn(page, 'Додати').click();
     await expect(page.locator('.toast')).toContainText('не схоже на код');
-    await btn(page, 'Видалити стиль «Для брата»').click();
+    await btn(page, 'Дії з пресетом «Для брата»').click();
+    await btn(page, 'Видалити').click();
+    await btn(page, 'Точно видалити?').click();
     await expect(btn(page, 'Для брата')).toHaveCount(0);
   });
 

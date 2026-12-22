@@ -74,6 +74,12 @@ export class Panel {
   close(): void {
     if (!this.dialog.open) return;
     this.dialog.classList.add('closing');
+    // Підказка живе в панелі; разом із нею вона зникла б, не дочекавшись свого часу.
+    if (host && this.dialog.contains(host)) {
+      const next = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]:not(.closing)')].at(-1) ?? document.body;
+      next.append(host);
+      if (host.childElementCount) host.showPopover();
+    }
     const done = () => this.dialog.open && this.dialog.close();
     const ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200;
     setTimeout(done, ms);
@@ -113,7 +119,7 @@ export function segments<T extends string>(label: string, options: [T, string][]
       },
     }, text),
   );
-  return h('div', { class: 'field' }, h('span', {}, label), h('div', { class: 'segments', role: 'radiogroup', 'aria-label': label }, ...buttons));
+  return h('div', { class: 'field' }, h('span', {}, label), h('div', { class: `segments ${options.length > 4 ? 'three' : options.length > 3 ? 'two' : ''}`.trim(), role: 'radiogroup', 'aria-label': label }, ...buttons));
 }
 
 export function toggle(label: string, value: boolean, change: (v: boolean) => void): HTMLElement {
@@ -125,15 +131,16 @@ export const action = (label: string, onclick: () => void, cls = '') =>
   h('button', { type: 'button', class: `btn ${cls}`.trim(), onclick }, label);
 
 let host: HTMLElement | null = null;
-export function toast(text: string, ms = 4200): void {
+export function toast(text: string, ms = 4200, act?: { label: string; run: () => void }): void {
   host ??= h('div', { class: 'toasts', role: 'status', popover: 'manual' });
   // Усе поза відкритою панеллю не реагує на дотики, тому підказка живе в ній,
   // а popover виносить її над панель, щоб не закривала кнопки.
-  const top = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].at(-1) ?? document.body;
+  const top = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]:not(.closing)')].at(-1) ?? document.body;
   top.append(host);
   host.classList.toggle('low', top.classList.contains('full'));
   if (!host.matches(':popover-open')) host.showPopover();
-  const el = h('div', { class: 'toast' }, text);
+  const el = h('div', { class: 'toast' }, h('span', {}, text),
+    act ? h('button', { type: 'button', class: 'btn small', onclick: () => { el.remove(); act.run(); } }, act.label) : null);
   host.replaceChildren(el);
   setTimeout(() => {
     el.classList.add('gone');

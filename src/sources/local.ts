@@ -1,4 +1,4 @@
-import { parseFileName, songKey, skeleton } from '../core/names';
+import { parseFileName, skeleton } from '../core/names';
 import type { Capabilities, PlaybackState, Track } from '../types';
 import { BaseSource } from './base';
 
@@ -187,12 +187,6 @@ export class LocalSource extends BaseSource {
     this.active = false;
     this.wants = false;
     this.audio.pause();
-  }
-
-  /** Чи той самий запис уже в черзі. */
-  has(title: string, artist: string): boolean {
-    const k = songKey(title, artist);
-    return this.queue.some((e) => songKey(e.track.title, e.track.artists[0] ?? '') === k);
   }
 
   private changed(): void {

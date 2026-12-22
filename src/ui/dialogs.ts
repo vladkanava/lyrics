@@ -7,13 +7,14 @@ import { parseFileName, searchableText, songKey } from '../core/names';
 import { getClientId, handleReturn, isSignedIn, looksLikeClientId, redirectUri, setClientId, signIn, signOut } from '../sources/spotify-auth';
 import type { LyricsRecord, Track } from '../types';
 import { formatTime, h, icon, iconButton, pickFiles, saveFile } from './dom';
+import { soften } from './fit';
 import { action, confirmInline, group, note, Panel, toast } from './panels';
 import { openSyncEditor } from './sync-editor';
 
 // ---------- Spotify ----------
 
 let spotifyRefresh: (() => void) | null = null;
-export const refreshSpotify = (_app: App) => spotifyRefresh?.();
+export const refreshSpotify = () => spotifyRefresh?.();
 
 export function openSpotify(app: App): void {
   const p = new Panel('Spotify');
@@ -65,7 +66,13 @@ export function openSpotify(app: App): void {
       }, 'Скопіювати'));
     const link = h('input', { type: 'url', placeholder: 'https://…?code=…', autocomplete: 'off', 'aria-label': 'Посилання після входу' });
 
+    const known = looksLikeClientId(getClientId());
     p.body.replaceChildren(
+      ...(known ? [
+        note('Client ID уже збережено на цьому пристрої, тож досить увійти.'),
+        h('div', { class: 'row-btns' }, action('Увійти у Spotify', () => void go(), 'primary')),
+        h('h3', { class: 'sub' }, 'Якщо треба змінити Client ID'),
+      ] : []),
       note('Spotify не дозволяє особистим застосункам спільний вхід, тому потрібен власний безкоштовний Client ID. Це робиться один раз, хвилин за п’ять, найзручніше з комп’ютера.'),
       h('ol', { class: 'steps' },
         h('li', {}, 'Відкрий ', h('a', { href: 'https://developer.spotify.com/dashboard', target: '_blank', rel: 'noopener' }, 'developer.spotify.com'), ' і ввійди своїм акаунтом Spotify.'),
@@ -76,7 +83,7 @@ export function openSpotify(app: App): void {
       ),
       group('', h('label', { class: 'field stack' }, h('span', {}, 'Client ID'), id)),
       err,
-      h('div', { class: 'row-btns' }, action('Увійти у Spotify', () => void go(), 'primary')),
+      h('div', { class: 'row-btns' }, action(known ? 'Зберегти й увійти' : 'Увійти у Spotify', () => void go(), known ? '' : 'primary')),
       group('Що варто знати',
         note('З лютого 2026 року Spotify пускає такі застосунки лише тоді, коли в їхнього власника є Premium.'),
         note('Одним Client ID можуть користуватися до п’яти людей. Щоб додати брата: Dashboard → застосунок → Settings → User Management, впиши його ім’я й пошту від Spotify. Далі він відкриває «Співник» у себе, вставляє той самий Client ID і входить своїм акаунтом.'),
@@ -179,7 +186,7 @@ async function wideSearch(title: string, artist: string, signal: AbortSignal): P
 
 function resultRow(title: string, artist: string, tag: string, duration: number, onclick: () => void, album = ''): HTMLElement {
   return h('button', { type: 'button', class: 'result', onclick },
-    h('span', { class: 'result-main' }, h('b', {}, title), h('span', {}, [artist, album].filter(Boolean).join(' · '))),
+    h('span', { class: 'result-main' }, h('b', {}, soften(title)), h('span', {}, soften([artist, album].filter(Boolean).join(' · ')))),
     h('span', { class: 'result-side' }, duration ? h('span', {}, formatTime(duration)) : null, h('span', { class: `tag ${/з часом/.test(tag) ? 'good' : ''}` }, tag)));
 }
 
@@ -208,6 +215,7 @@ export function openSongText(app: App): void {
   const shift = (ms: number) => () => void app.setOffset(ms === 0 ? 0 : app.offset + ms).then(paint, () => toast('Не вдалося зберегти зсув.'));
   paint();
   p.open(
+    h('p', { class: 'song-name' }, h('b', {}, soften(t.title)), h('span', {}, soften([t.artists.join(', '), t.album].filter(Boolean).join(' · ')))),
     group('', h('div', { class: 'field' }, h('span', {}, 'Джерело'), h('b', {}, r ? `${from}, ${r.synced ? 'з часом' : 'без часу'}` : from))),
     r?.synced
       ? group('Зсув часу',
@@ -227,7 +235,7 @@ export function openSongText(app: App): void {
       r ? row(r.synced ? 'Зберегти як .lrc' : 'Зберегти як .txt', () => exportText(r)) : null),
     r?.source === 'own'
       ? h('div', { class: 'row-btns' }, (() => {
-          const b = action('Видалити свій текст', () => confirmInline(b, 'Точно видалити?', () => { void db.remove('own', r.key).then(() => app.loadLyrics()); p.close(); }), 'danger');
+          const b = action('Видалити свій текст', () => confirmInline(b, 'Точно видалити?', () => { void app.removeOwn(r).catch(() => toast('Не вдалося видалити текст.')); p.close(); }), 'danger');
           return b;
         })())
       : '',
@@ -262,7 +270,10 @@ export function openAddText(app: App, edit?: LyricsRecord, back?: () => void): v
       const rec = await app.saveOwn({
         title: title.value.trim(), artist: artist.value.trim(), text: area.value, album: edit?.album ?? t?.album, duration: edit?.duration ?? t?.duration,
       });
-      if (edit && edit.key !== rec.key) await db.remove('own', edit.key);
+      // Змінили назву чи виконавця: старий запис прибираємо, щоб не лишився двійник.
+      const old = edit && songKey(edit.title, edit.artist);
+      if (old && old !== rec.key) await db.remove('own', old);
+      if (edit?.pinned) await app.pinRecord(rec);
       p.close();
       if (sync) openSyncEditor(app, rec);
       else {
@@ -325,7 +336,7 @@ export function openLibrary(app: App): void {
       resultRow(r.title, r.artist || 'Без виконавця', r.synced ? 'з часом' : 'без часу', r.duration, () => { p.close(); app.openManual(trackOf(r)); }),
       iconButton('lines', `Редагувати «${r.title}»`, () => { p.close(); openAddText(app, r, reopen); }),
       iconButton('trash', `Видалити «${r.title}»`, () => void db.remove('own', r.key).then(() => {
-        toastUndo(`«${r.title}» видалено.`, () => void db.put('own', r).then(load));
+        toast(`«${r.title}» видалено.`, 6000, { label: 'Повернути', run: () => void db.put('own', r).then(load) });
         void load();
       })))));
   };
@@ -339,12 +350,6 @@ export function openLibrary(app: App): void {
     note('Копія — це один файл. Щоб перенести тексти на інший пристрій, відкрий його там кнопкою «Відновити з копії».'),
     h('div', { class: 'row-btns' }, action('Відновити з копії', () => void pickFiles('.json,application/json', false).then(async ([f]) => { if (f) { await restore(f); void load(); } }))),
   );
-}
-
-function toastUndo(text: string, undo: () => void): void {
-  toast(text, 6000);
-  const el = document.querySelector('.toast');
-  el?.append(h('button', { type: 'button', class: 'btn small', onclick: () => { undo(); el.remove(); } }, 'Повернути'));
 }
 
 async function backup(): Promise<void> {
@@ -386,7 +391,7 @@ export function openQueue(app: App): void {
       const now = i === app.local.index;
       return h('div', { class: `own-row ${now ? 'now' : ''}` },
         h('button', { type: 'button', class: 'result', 'aria-current': now ? 'true' : undefined, onclick: () => void app.local.open(i).then(draw) },
-          h('span', { class: 'result-main' }, h('b', {}, e.track.title), h('span', {}, e.track.artists.join(', ') || 'Невідомий виконавець')),
+          h('span', { class: 'result-main' }, h('b', {}, soften(e.track.title)), h('span', {}, soften(e.track.artists.join(', ')) || 'Невідомий виконавець')),
           h('span', { class: 'result-side' }, now ? icon('wave') : e.track.duration ? formatTime(e.track.duration) : null)),
         now ? null : iconButton('close', `Прибрати «${e.track.title}»`, () => { app.local.remove(i); draw(); }));
     }));
