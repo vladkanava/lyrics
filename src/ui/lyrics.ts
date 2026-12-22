@@ -226,7 +226,7 @@ export class LyricsView {
     const tall = focusRow?.height ?? 0;
     const [padTop, padBottom] = this.pads;
     const lowest = Math.max(padTop, view - (this.cut ? 12 : padBottom) - tall);
-    const anchor = Math.min(lowest, Math.max(Math.min(padTop, view * 0.2), view * at - tall / 2));
+    const anchor = Math.min(lowest, Math.max(this.cut ? Math.min(padTop, view * 0.2) : padTop, view * at - tall / 2));
     // Поки людина гортає сама, вміст не повинен тікати з-під пальця.
     if (!this.free) this.origin = (this.tops[focus] ?? 0) - anchor;
     const moving = animate && (this.anim === 'spring' || this.anim === 'smooth');

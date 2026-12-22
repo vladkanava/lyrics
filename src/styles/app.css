@@ -254,7 +254,7 @@ input[type='range']::-moz-range-track { height: 6px; border-radius: 3px; backgro
   [data-mode='cover'][data-side='end'] { grid-template: 1fr auto auto / auto 1fr; }
   [data-mode='cover'][data-side='end'] .stage { grid-area: 1 / 1 / 2 / 3; margin-top: calc(var(--st) + 56px); }
   [data-mode='cover'][data-side='end'] .cover { grid-area: 2 / 1; margin-top: 12px; }
-  [data-mode='cover'][data-side='end'] .meta { grid-area: 2 / 2; align-self: center; }
+  [data-mode='cover'][data-side='end'] .meta { grid-area: 2 / 2; align-self: center; padding-top: 12px; }
   [data-mode='cover'][data-side='end'].no-cover .meta { grid-column: 1 / 3; padding-top: 12px; }
   [data-mode='cover'][data-side='end'].stack { grid-template: 1fr auto auto auto / 1fr; }
   [data-mode='cover'][data-side='end'].stack .stage { grid-area: 1 / 1; }
@@ -388,6 +388,7 @@ input[type='range']::-moz-range-track { height: 6px; border-radius: 3px; backgro
 
 /* ---------- вигляд кнопок ---------- */
 
+@media (max-aspect-ratio: 1/1) { [data-mode='cover']:not([data-btn='plain']) .transport { padding-left: calc(var(--sl) + var(--pad)); } }
 .player:is([data-btn='glass'], [data-btn='solid'], [data-btn='line']) .buttons { gap: 8px; }
 [data-btn='glass'] .buttons .icon-btn { background: rgb(255 255 255 / 0.14); box-shadow: var(--rim); }
 [data-btn='solid'] .buttons .icon-btn { background: rgb(255 255 255 / 0.18); }

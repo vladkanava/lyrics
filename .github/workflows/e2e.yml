@@ -1,7 +1,7 @@
 name: Перевірка в браузерах
 on:
   push:
-    branches: [main]
+    branches: [main, onovlennia-vyhliadu]
   workflow_dispatch:
 
 permissions:
@@ -10,7 +10,7 @@ permissions:
 jobs:
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

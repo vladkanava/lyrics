@@ -151,7 +151,7 @@ button { cursor: pointer; text-align: start; touch-action: manipulation; }
   .v5 form { grid-area: 3 / 2; } .v5 .ways { grid-area: 4 / 2; }
 }
 @container (min-aspect-ratio: 1/1) and (max-height: 440px) { .v5 .hits button:nth-child(n + 3) { display: none; } }
-@container (min-aspect-ratio: 1/1) and (max-height: 350px) { .v5 .hits button:nth-child(n + 2) { display: none; } .v5 .hits { margin-bottom: 8px; } .v5 .ways { margin-top: 8px; } .v5 input { min-height: 44px; } .v5 form button { width: 44px; height: 44px; } .v8 { gap: 6px; } .v8 .grid { gap: 8px; } .v8 .grid button { padding: 9px 14px; font-size: 16px; gap: 2px; } }
+@container (min-aspect-ratio: 1/1) and (max-height: 350px) { .v5 .hits button:nth-child(n + 2) { display: none; } .v5 .hits { margin-bottom: 8px; } .v5 .ways { margin-top: 8px; } .v5 input { min-height: 44px; } .v5 form button { width: 44px; height: 44px; } }
 
 /* 6. Полиця */
 .v6 { background: linear-gradient(#2a1f33, #17121d 62%, #3b2a20 62%, #241810); padding-inline: 0; }
@@ -242,6 +242,7 @@ button { cursor: pointer; text-align: start; touch-action: manipulation; }
   .v10 .big { width: min(46cqh, 340px); } .v10 h1 { font-size: clamp(26px, 4.4cqw, 54px); }
   .v10 .rest { display: flex; justify-content: space-between; } .v10 .rest button { border: 0; padding: 8px 4px; }
 }
+@container (min-aspect-ratio: 1/1) and (max-height: 350px) { .v8 { gap: 6px; } .v8 .grid { gap: 8px; } .v8 .grid button { padding: 8px 14px; font-size: 15px; gap: 0; } }
 </style>
 </head>
 <body>
@@ -252,7 +253,7 @@ button { cursor: pointer; text-align: start; touch-action: manipulation; }
   <button class="step" id="next" aria-label="Наступний варіант">›</button>
   <div class="opts">
     <div class="nums" id="nums" role="group" aria-label="Варіанти"></div>
-    <div role="group" aria-label="Екран"><button data-view="tall">Вертикально</button><button data-view="wide">Горизонтально</button><button data-view="full">Увесь екран</button></div>
+    <div role="group" aria-label="Екран"><button data-view="tall">Вертикально</button><button data-view="wide">Горизонтально</button><button data-view="full">Увесь</button></div>
     <div role="group" aria-label="Стан"><button data-live="1">Грає пісня</button><button data-live="">Без Spotify</button></div>
   </div>
 </div>
