@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { btn, line, still, stored, tab } from './helpers';
+import { again, btn, line, still, stored, tab } from './helpers';
 
 const names = async (p: Page) => ((await stored(p, 'spivnyk.styles')) ?? []).map((s: { name: string }) => s.name);
 const save = async (p: Page, name: string) => { await p.getByLabel('Назва пресета').fill(name); await btn(p, 'Зберегти').click(); };
@@ -27,7 +27,7 @@ test('кожен готовий пресет застосовується й п�
 });
 
 test('свій пресет: зберегти, застосувати, оновити, перейменувати, дублювати, видалити', async ({ page }) => {
-  await still(page, { mode: 'text', size: 1.3, buttons: 1.2 });
+  const { api } = await still(page, { mode: 'text', size: 1.3, buttons: 1.2 });
   await tab(page, 'Пресети');
   await save(page, 'Вечір');
   expect(await names(page)).toEqual(['Вечір']);
@@ -74,8 +74,7 @@ test('свій пресет: зберегти, застосувати, онов�
   await btn(page, 'Точно видалити?').click();
   expect(await names(page)).toEqual(['Ранок', 'вечір 2']);
 
-  await page.reload();
-  await expect(line(page)).toBeVisible({ timeout: 9000 });
+  await again(page, api);
   await tab(page, 'Пресети');
   await btn(page, 'вечір 2').click();
   expect(await sizeNow(page)).toBe('1.3');
@@ -85,7 +84,7 @@ test('свій пресет: зберегти, застосувати, онов�
 });
 
 test('експорт і імпорт файлом; пошкоджені й чужі файли відхиляються', async ({ page }) => {
-  await still(page, { mode: 'text', size: 1.3 });
+  const { api } = await still(page, { mode: 'text', size: 1.3 });
   await tab(page, 'Пресети');
   await save(page, 'Перший');
   await btn(page, 'Плакат').click();
@@ -101,8 +100,7 @@ test('експорт і імпорт файлом; пошкоджені й чу�
   expect(JSON.parse(readFileSync((await (await wait).path())!, 'utf8')).presets).toHaveLength(1);
 
   await page.evaluate(() => localStorage.removeItem('spivnyk.styles'));
-  await page.reload();
-  await expect(line(page)).toBeVisible({ timeout: 9000 });
+  await again(page, api);
   await tab(page, 'Пресети');
   await feed(page, body);
   await expect(page.locator('.toast')).toContainText('Додано пресетів: 2.');

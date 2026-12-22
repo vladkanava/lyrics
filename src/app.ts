@@ -358,13 +358,14 @@ export class App {
   }
 
   private async lookup(track: Track, signal?: AbortSignal): Promise<LyricsRecord | null> {
-    const cached = await db.get<LyricsRecord>('cache', cacheKey(track)).catch(() => undefined);
+    let cached = await db.get<LyricsRecord>('cache', cacheKey(track)).catch(() => undefined);
     if (cached?.pinned && cached.source !== 'own') return cached;
     if (cached?.pinned) {
       // Вибрано власний текст: показуємо його теперішню версію, а не копію з моменту вибору.
       const mine = await db.get<LyricsRecord>('own', songKey(cached.title, cached.artist)).catch(() => undefined);
       if (mine) return { ...mine, pinned: true };
       await db.remove('cache', cached.key).catch(() => {});
+      cached = undefined;
     }
     const own = await findOwn(track.title, track.artists).catch(() => null);
     if (own) return own;
@@ -372,7 +373,7 @@ export class App {
     if (embedded?.synced) return embedded;
     // Текст без часу час від часу шукаємо знову: могли додати синхронізований.
     const stale = cached && !cached.synced && !cached.instrumental && Date.now() - cached.savedAt > 7 * 864e5;
-    if (cached && !cached.pinned && !stale) return cached;
+    if (cached && !stale) return cached;
     if (PREVIEW) return embedded ?? cached ?? null;
     try {
       const found = await findLyrics(track, signal);
@@ -570,7 +571,9 @@ export class App {
     if (cover && wide) {
       // Ширина назви залежить від обкладинки, а обкладинка — від висоти назви, тож уточнюємо двічі.
       for (let i = 0; i < 2; i++) {
-        const spare = s.vAlign === 'top' ? top + 16 : s.vAlign === 'bottom' ? 46 : low ? 20 : 32;
+        // Кнопки над обкладинкою не повинні впертися в кнопку «На головну».
+        const over = s.ctl === 'top' && s.vAlign !== 'top' && (W < 1500 || low) ? (s.vAlign === 'bottom' ? top - 20 : 2 * top - 20) : 0;
+        const spare = over + (s.vAlign === 'top' ? top + 16 : s.vAlign === 'bottom' ? 46 : low ? 20 : 32);
         this.player.style.setProperty('--rest', `${this.meta.offsetHeight + this.transport.offsetHeight + spare}px`);
         fitMeta();
       }

@@ -51,7 +51,7 @@ void main(){
   c/=1.+l*l*1.7*(1.-bright*.45);
   // Найсвітліше притишуємо, щоб білий текст читався і на білій обкладинці.
   l=dot(c,vec3(.299,.587,.114));
-  float cap=mix(.2,.42,bright),knee=cap*.6;
+  float cap=mix(.2,.4,bright),knee=cap*.6;
   if(safe>.5&&l>knee)c*=(knee+(cap-knee)*(1.-exp(-(l-knee)/(cap-knee))))/l;
   c*=max(0.,1.-.7*vig*dot(q,q));
   c+=(hash(gl_FragCoord.xy)-.5)/170.*step(.001,l);

@@ -36,6 +36,13 @@ export async function still(page: Page, settings: object = {}, o: { position?: n
   return { api, errors };
 }
 
+/** Перезавантажує сторінку й повертає пісню: на паузі після запуску застосунок лишається на головній. */
+export async function again(page: Page, api: Api): Promise<void> {
+  api.state.set({ playing: true });
+  await page.reload();
+  await expect(line(page)).toBeVisible({ timeout: 9000 });
+}
+
 export async function tab(page: Page, name: string): Promise<void> {
   if (!(await page.locator('dialog.tune[open]').count())) await btn(page, 'Налаштування').click();
   await page.getByRole('tab', { name, exact: true }).click();

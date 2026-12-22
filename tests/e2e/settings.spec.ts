@@ -1,6 +1,6 @@
 // Кожне налаштування: міняємо його через панель і перевіряємо, що на екрані справді щось змінилося.
 import { expect, test, type Page } from '@playwright/test';
-import { btn, line, still, stored, tab } from './helpers';
+import { again, btn, line, still, stored, tab } from './helpers';
 
 type Set = (p: Page) => Promise<void>;
 const slide = (label: string, v: number): Set => (p) => p.getByRole('slider', { name: label, exact: true }).fill(String(v));
@@ -19,7 +19,7 @@ const rows: Probe = (p) => p.locator('.row').evaluateAll((r) => String(r.filter(
 /** Середній колір і контраст тла: знімок без інтерфейсу, розкодований у самій сторінці. */
 const backdrop: Probe = async (p) => {
   await p.waitForTimeout(150);
-  await p.addStyleTag({ content: '.shot #app, .shot dialog { visibility: hidden !important } .shot dialog::backdrop { background: none !important }' });
+  await p.addStyleTag({ content: '.shot #app, .shot dialog { opacity: 0 !important; transition: none !important } .shot dialog::backdrop { background: none !important }' });
   await p.evaluate(() => document.documentElement.classList.add('shot'));
   const png = (await p.screenshot()).toString('base64');
   await p.evaluate(() => document.documentElement.classList.remove('shot'));
@@ -41,7 +41,7 @@ const apart = (a: string, b: string) => {
 
 const T = { mode: 'text' };
 const C = { mode: 'cover' };
-const CASES: [tab: string, name: string, start: object, set: Set, probe: Probe, wide?: boolean][] = [
+const CASES: [tab: string, name: string, start: object, set: Set, probe: Probe, extra?: 'wide' | number][] = [
   ['Текст', 'розмір', T, slide('Розмір', 1.6), css('.row.on', 'font-size')],
   ['Текст', 'жирність', T, slide('Жирність', 300), css('.row.on', 'font-weight')],
   ['Текст', 'вирівнювання', T, pick('Вирівнювання', 'Праворуч'), css('.row.on', 'text-align')],
@@ -62,7 +62,7 @@ const CASES: [tab: string, name: string, start: object, set: Set, probe: Probe, 
   ['Рядки', 'розмиття сусідніх', T, slide('Розмиття сусідніх рядків', 0), css(NEXT, 'filter')],
   ['Рядки', 'збільшення поточного', T, slide('Збільшення поточного рядка', 0.5), css(NEXT, 'transform')],
   ['Рядки', 'ховати проспівані', T, flip('Ховати проспівані'), rows],
-  ['Рядки', 'крапки', T, flip('Три крапки в паузах'), css('.dots', 'visibility')],
+  ['Рядки', 'крапки', T, flip('Три крапки в паузах'), css('.gap.on .dots', 'visibility'), 15],
   ['Рядки', 'плавна зміна', T, pick('Зміна рядка', 'Плавно'), css('.row.on', 'transition-timing-function')],
   ['Рядки', 'тривалість переходу', T, slide('Тривалість переходу', 2), css('.lyrics-inner', 'transition-duration')],
 
@@ -97,7 +97,7 @@ const CASES: [tab: string, name: string, start: object, set: Set, probe: Probe, 
 
   ['Екран', 'режим', C, pick('Режим', 'Лише текст'), (p) => p.locator('.player').getAttribute('data-mode').then(String)],
   ['Екран', 'обкладинка з іншого боку', C, (p) => p.getByRole('radiogroup', { name: 'Де обкладинка' }).getByRole('radio').nth(1).click(), box('.cover')],
-  ['Екран', 'висота обкладинки', { ...C, coverSize: 0.6 }, pick('Висота обкладинки на екрані', 'Внизу'), box('.cover'), true],
+  ['Екран', 'висота обкладинки', { ...C, coverSize: 0.6 }, pick('Висота обкладинки на екрані', 'Внизу'), box('.cover'), 'wide'],
   ['Екран', 'висота поточного рядка', T, slide('Висота поточного рядка', 0.75), css('.row.on', 'transform')],
   ['Екран', 'ширина тексту', T, slide('Ширина тексту', 0.5), box('.lyrics-inner')],
   ['Екран', 'колонка тексту', { ...T, textWidth: 0.5 }, pick('Де колонка тексту', 'Праворуч'), box('.lyrics-inner')],
@@ -107,10 +107,10 @@ const CASES: [tab: string, name: string, start: object, set: Set, probe: Probe, 
   ['Екран', 'непрозорі панелі', T, flip('Непрозорі панелі'), css('.sheet', 'background-color')],
 ];
 
-for (const [where, name, start, set, probe, wide] of CASES) {
+for (const [where, name, start, set, probe, extra] of CASES) {
   test(`${where}: ${name}`, async ({ page }) => {
-    if (wide) await page.setViewportSize({ width: 1180, height: 820 });
-    const { errors } = await still(page, start);
+    if (extra === 'wide') await page.setViewportSize({ width: 1180, height: 820 });
+    const { errors } = await still(page, start, typeof extra === 'number' ? { position: extra } : {});
     await tab(page, where);
     await page.waitForTimeout(700);
     const before = await probe(page);
@@ -118,8 +118,6 @@ for (const [where, name, start, set, probe, wide] of CASES) {
     await set(page);
     await expect.poll(() => probe(page), { message: 'на екрані нічого не змінилося' }).not.toBe(before);
     expect(JSON.stringify(await stored(page))).not.toBe(saved);
-    // «Скинути розділ» повертає саме те, що було типовим.
-    await page.waitForTimeout(100);
     expect(errors).toEqual([]);
   });
 }
@@ -186,7 +184,7 @@ test('світла обкладинка: білий текст має досит
   const v = (await backdrop(page)).split(',').map(Number);
   let worst = 99;
   for (let i = 0; i < v.length; i += 3) worst = Math.min(worst, 1.05 / (0.2126 * lum(v[i]) + 0.7152 * lum(v[i + 1]) + 0.0722 * lum(v[i + 2]) + 0.05));
-  expect(worst).toBeGreaterThan(4.5);
+  expect(worst, v.join()).toBeGreaterThan(4.5);
 });
 
 test('Рядки: пружина, проявлення й без анімації відрізняються під час зміни рядка', async ({ page }) => {
@@ -224,19 +222,17 @@ test('Рядки: пружина, проявлення й без анімаці�
 });
 
 test('Рядки: «показувати рядок раніше» і затримка звуку зсувають рядок', async ({ page }) => {
-  await still(page, T, { position: 19.4 });
-  await expect(page.locator('.gap.on')).toHaveCount(1);
+  const { api } = await still(page, T);
+  // Рядок «Хай сусіди» починається на 28-й секунді.
+  api.state.set({ position: 27.6 });
+  await expect(page.locator('.times time').first()).toHaveText('0:27', { timeout: 7000 });
+  await expect(line(page)).toHaveText('І воно починає шуміти');
   await tab(page, 'Рядки');
   await slide('Показувати рядок раніше', 600)(page);
-  // На паузі позиція ~19,5–23; беремо затримку, щоб повернутися назад до крапок.
-  const now = await line(page).textContent();
+  await expect(line(page)).toHaveText('Хай сусіди шукають причину');
   await tab(page, 'Інше');
   await slide('Затримка звуку', 1000)(page);
-  await tab(page, 'Рядки');
-  await slide('Показувати рядок раніше', 0)(page);
-  expect((await stored(page)).latency).toBe(1000);
-  expect((await stored(page)).lead).toBe(0);
-  void now;
+  await expect(line(page)).toHaveText('І воно починає шуміти');
 });
 
 test('Дотики: жест убік і дотик по рядку', async ({ page }) => {
@@ -330,7 +326,7 @@ test('очистити збережені тексти: власні лишаю�
 
 test('окремо для горизонтального: розташування, а з другим перемикачем і кольори', async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 852 });
-  await still(page, T);
+  const { api } = await still(page, T);
   await tab(page, 'Екран');
   await flip('Окремо для горизонтального')(page);
   await flip('Окремо також шрифт, кольори й тло')(page);
@@ -346,8 +342,8 @@ test('окремо для горизонтального: розташуванн
   await expect(page.locator('.player')).toHaveAttribute('data-btn', 'plain');
   await page.setViewportSize({ width: 852, height: 393 });
   await expect(line(page)).toHaveCSS('color', 'rgb(18, 171, 52)');
-  await page.reload();
-  await expect(line(page)).toHaveCSS('color', 'rgb(18, 171, 52)', { timeout: 9000 });
+  await again(page, api);
+  await expect(line(page)).toHaveCSS('color', 'rgb(18, 171, 52)');
   // Вимкнули: лишається те, що на екрані.
   await tab(page, 'Екран');
   await flip('Окремо для горизонтального')(page);
