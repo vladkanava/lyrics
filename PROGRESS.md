@@ -8,7 +8,7 @@
 - [x] Етап 4: код нових налаштувань і пресетів написано.
 - [x] Етап 2: `settings`, `presets`, `states`, `more` і TESTING.md.
 - [x] Етап 3: `design/home-variants.html`, `scripts/variants.mjs` без зауважень.
-- [ ] Етап 5: скриншоти переглянуто, README і DECISIONS оновлено; лишилися останній повний прогін після правок бокової панелі, результат WebKit у GitHub Actions і звіт.
+- [ ] Етап 5: скриншоти переглянуто, README і DECISIONS оновлено; Chromium локально й WebKitGTK пройдено; лишилися результат WebKit від Playwright у GitHub Actions (гілка, «Перевірка в браузерах») і звіт.
 
 
 Ch — Playwright у Chromium (1920×1080 і 440×956), WK — WebKitGTK 2.52 (`tests/webkit/run.mjs`), Ю — юніт-тести, О — переглянуто знімки екрана.
