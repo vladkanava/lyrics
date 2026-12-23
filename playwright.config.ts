@@ -12,11 +12,12 @@ export default defineConfig({
   projects: [
     { name: 'chromium-desktop', use: { browserName: 'chromium', viewport: { width: 1920, height: 1080 } } },
     { name: 'chromium-phone', use: { browserName: 'chromium', ...phone } },
+    // На сервері WebKit малює процесором: менший екран і більший запас часу.
     // WebKit від Playwright ставиться лише в CI; локально його замінює tests/webkit.
     ...(process.env.CI || process.env.WEBKIT
       ? [
-          { name: 'webkit-desktop', use: { ...devices['Desktop Safari'], viewport: { width: 1920, height: 1080 } } },
-          { name: 'webkit-phone', use: { browserName: 'webkit' as const, ...phone } },
+          { name: 'webkit-desktop', timeout: 120_000, use: { ...devices['Desktop Safari'], deviceScaleFactor: 1, viewport: { width: 1280, height: 800 } } },
+          { name: 'webkit-phone', timeout: 120_000, use: { browserName: 'webkit' as const, ...phone } },
         ]
       : []),
   ],
