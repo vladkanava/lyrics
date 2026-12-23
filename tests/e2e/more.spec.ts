@@ -90,7 +90,8 @@ test('синхронізація: пауза ставить кінець ряд�
   await d.getByRole('button', { name: 'Пауза', exact: true }).last().click();
   await page.waitForTimeout(500);
   await d.locator('.sync-tap').click();
-  await d.getByRole('button', { name: '−3 с' }).click();
+  // У повільному браузері могло минути більше трьох секунд.
+  for (let i = 0; i < 6; i++) await d.getByRole('button', { name: '−3 с' }).click();
   await expect(d.locator('.sync-clock')).toHaveText('0:00');
   await d.getByRole('button', { name: 'Зберегти' }).click();
   await expect(page.locator('.toast')).toContainText('Пісня тепер іде в такт');

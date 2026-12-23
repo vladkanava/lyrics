@@ -203,6 +203,38 @@ try {
     }
     ok(!bad.length, `\n    ${bad.join('\n    ')}`);
   });
+  await test('тло: кожен вид і повзунок міняють картинку', async () => {
+    // Знімок зменшуємо до 8×8 у самій сторінці й порівнюємо кольори.
+    const look = async () => {
+      const png = await wd('GET', `${S}/screenshot`);
+      return wd('POST', `${S}/execute/async`, { script: `const [b,done]=arguments;const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=c.height=8;const x=c.getContext('2d');x.drawImage(i,0,0,8,8);done([...x.getImageData(0,0,8,8).data])};i.src='data:image/png;base64,'+b`, args: [png] });
+    };
+    const apart = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+    await start({ mode: 'text', hideAfter: 0, bgMove: false });
+    await until('рядок', on);
+    await js("document.querySelector('.tools [aria-label=\"Налаштування\"]').click()");
+    await sleep(700);
+    await js("document.querySelectorAll('.tabs button')[3].click();const s=document.createElement('style');s.textContent='#app,dialog{opacity:0!important;transition:none!important}';document.head.append(s)");
+    await sleep(2300);
+    let was = await look();
+    ok(apart(was, await look()) < 3, 'тло рухається, хоча обертання вимкнено');
+    const step = async (name, script, ...args) => {
+      await js(script, ...args);
+      await sleep(400);
+      const now = await look();
+      ok(apart(was, now) > 7, `${name}: нічого не змінилося`);
+      was = now;
+    };
+    const radio = "[...document.querySelectorAll('.sheet [role=radio]')].find(b=>b.textContent===arguments[0]).click()";
+    const range = "const i=document.querySelector(`.sheet input[aria-label=\"${arguments[0]}\"]`);i.value=arguments[1];i.dispatchEvent(new Event('input'))";
+    for (const n of ['Обкладинка', 'Градієнт', 'Один колір', 'Свій колір']) await step(n, radio, n);
+    await step('перший колір', range, 'Перший колір', '#ffee00');
+    await step('яскравість', range, 'Яскравість', '0.2');
+    await step('чорне', radio, 'Чорне');
+    await step('плями', radio, 'Плями');
+    await step('масштаб', range, 'Масштаб', '2.5');
+    await step('насиченість', range, 'Насиченість', '0');
+  });
   await test('текст без часу', async () => {
     await start({ mode: 'text' }, songs.plain);
     await until('текст', () => js("return document.querySelectorAll('.plain').length>10"));

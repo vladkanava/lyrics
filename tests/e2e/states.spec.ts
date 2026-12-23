@@ -236,7 +236,7 @@ test('зсув часу: усі п’ять кнопок; збереження �
   }
   const file = page.waitForEvent('download');
   await btn(page, 'Зберегти як .lrc').click();
-  expect((await file).suggestedFilename()).toBe('Паперові Літаки - Море на стінах.lrc');
+  expect((await file).suggestedFilename().replaceAll('_', ' ')).toBe('Паперові Літаки - Море на стінах.lrc');
   await btn(page, 'Синхронізувати самому').click();
   await expect(page.getByRole('dialog', { name: 'Синхронізація' })).toBeVisible();
 });

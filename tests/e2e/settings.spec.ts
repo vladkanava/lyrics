@@ -147,7 +147,8 @@ const BACK: [string, object, Set][] = [
   ['притишування світлого', { bgStyle: 'own', bgOwn: '#ffffff', bgBrightness: 1 }, flip('Притишувати світле тло')],
 ];
 for (const [name, start, set] of BACK) {
-  test(`Тло: ${name}`, async ({ page }) => {
+  test(`Тло: ${name}`, async ({ page, browserName }) => {
+    test.skip(browserName === 'webkit', 'WebKit від Playwright на сервері не малює WebGL; у WebKit тло перевіряє tests/webkit');
     await still(page, { ...T, bgMove: false, ...start });
     await tab(page, 'Тло');
     await page.waitForTimeout(2200); // тло ще переходить від попередніх кольорів
@@ -159,7 +160,8 @@ for (const [name, start, set] of BACK) {
   });
 }
 
-test('Тло: обертання й швидкість', async ({ page }) => {
+test('Тло: обертання й швидкість', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', 'WebKit від Playwright на сервері не малює WebGL; у WebKit тло перевіряє tests/webkit');
   await still(page, { ...T, bgSpeed: 4, bgStyle: 'spin', bgBlur: 0.1 });
   await tab(page, 'Тло');
   await page.waitForTimeout(2200);
@@ -175,7 +177,8 @@ test('Тло: обертання й швидкість', async ({ page }) => {
   expect(await moved()).toBeLessThan(3);
 });
 
-test('світла обкладинка: білий текст має досить контрасту', async ({ page }) => {
+test('світла обкладинка: білий текст має досить контрасту', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', 'WebKit від Playwright на сервері не малює WebGL; у WebKit тло перевіряє tests/webkit');
   const { SONGS } = await import('./mocks.mjs');
   const white = { ...SONGS.first, album: { name: 'Біла', images: [{ url: 'https://i.scdn.co/image/cover-white', width: 640 }] } };
   await still(page, { ...T, bgBrightness: 1, bgMove: false }, { song: white });

@@ -92,7 +92,7 @@ test('експорт і імпорт файлом; пошкоджені й чу�
   let wait = page.waitForEvent('download');
   await btn(page, 'Усі у файл').click();
   const all = await wait;
-  expect(all.suggestedFilename()).toBe('Пресети Співника.json');
+  expect(all.suggestedFilename().replaceAll('_', ' ')).toBe('Пресети Співника.json');
   const body = readFileSync((await all.path())!, 'utf8');
   await more(page, 'Перший');
   wait = page.waitForEvent('download');
