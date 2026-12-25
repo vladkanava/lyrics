@@ -95,13 +95,14 @@ button { background: none; border: 0; padding: 0; cursor: pointer; touch-action:
   .poster { grid-template-columns: 1fr 1fr; }
   /* Непарна кількість: перший рядок на всю ширину, щоб не лишалося порожньої клітинки. */
   .poster button:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
-  .poster b, .poster:has(button:nth-child(6)) b { font-size: clamp(38px, min(7.2vw, 15vh), 132px); }
-  .poster button { min-height: 68px; }
+  .poster b, .poster:has(button:nth-child(6)) b { font-size: clamp(36px, min(7.2vw, 14vh), 132px); }
+  .poster button { min-height: 68px; padding-top: 11px; }
   .poster span { margin-top: 4px; }
   /* Унизу стоять дві клітинки, тож місце під смугу iPhone потрібне обом. */
   .poster button:nth-last-child(2) { padding-bottom: calc(var(--sb) + 8px); }
   .poster:has(+ .home-tip) button:nth-last-child(2) { padding-bottom: 8px; }
 }
+@media (min-aspect-ratio: 1/1) and (max-height: 350px) { .home { padding-top: calc(var(--st) + 2px); } .poster button { padding-block: 8px 5px; } .poster button:nth-last-child(-n + 2) { padding-bottom: calc(var(--sb) + 5px); } .poster b, .poster:has(button:nth-child(6)) b { font-size: 38px; } .poster span { font-size: calc(14.5px * var(--fit)); margin-top: 3px; } }
 @media (min-width: 1200px) and (min-height: 700px) { .poster span { font-size: calc(19px * var(--fit)); } .home h1 { font-size: 20px; } .poster button { padding-left: calc(var(--sl) + 24px); } .home-head { padding-inline: 26px 20px; } }
 
 /* ---------- програвач ---------- */
