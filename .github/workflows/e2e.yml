@@ -1,7 +1,7 @@
 name: Перевірка в браузерах
 on:
   push:
-    branches: [main, onovlennia-vyhliadu]
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
