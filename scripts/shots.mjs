@@ -12,13 +12,13 @@ const cases = {
   textidle: async (p) => { await start(p, 'text'); await p.waitForTimeout(4600); },
   cover: async (p) => start(p, 'cover'),
   settings: async (p) => { await start(p, 'cover'); await p.getByRole('button', { name: 'Налаштування' }).click(); await p.waitForTimeout(900); },
-  spotify: async (p) => { await p.getByText('Підключити Spotify').click(); await p.waitForTimeout(900); },
+  spotify: async (p) => { await p.getByRole('button', { name: /^Spotify/ }).click(); await p.waitForTimeout(900); },
   white: async (p) => { await start(p, 'cover', SONGS.plain, '.plain'); },
   none: async (p) => { await start(p, 'cover', SONGS.none, '.message-box'); },
   song: async (p) => { await start(p, 'text'); await p.getByRole('button', { name: 'Текст пісні' }).click(); await p.waitForTimeout(900); },
-  search: async (p) => { await p.getByText('Знайти пісню').click(); await p.getByLabel('Назва').fill('пісня'); await p.keyboard.press('Enter'); await p.waitForTimeout(1200); },
+  search: async (p) => { await p.getByRole('button', { name: /^Знайти/ }).click(); await p.getByLabel('Назва').fill('пісня'); await p.keyboard.press('Enter'); await p.waitForTimeout(1200); },
   sync: async (p) => {
-    await p.getByText('Мої тексти').click();
+    await p.getByRole('button', { name: /^Тексти/ }).click();
     await p.getByRole('button', { name: 'Додати текст' }).click();
     await p.getByLabel('Назва').fill('Моя пісня');
     await p.getByLabel('Слова').fill('перший рядок\nдругий рядок, трохи довший за інші, щоб перенісся\nтретій рядок\nчетвертий\nп’ятий\nшостий');
@@ -32,7 +32,7 @@ const cases = {
     await d.locator('.sync-tap').click();
     await p.waitForTimeout(900);
   },
-  demo: async (p) => { await p.getByText('Подивитися, як це виглядає').click(); await p.waitForTimeout(2600); },
+  demo: async (p) => { await p.getByRole('button', { name: /^Приклад/ }).click(); await p.waitForTimeout(2600); },
 };
 let api;
 async function start(p, mode, song, sel = '.row.on') {

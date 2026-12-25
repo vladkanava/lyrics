@@ -33,16 +33,16 @@ const CASES = {
   'text-none': play({ mode: 'text' }, SONGS.none, '.message-box'),
   ...Object.fromEntries(Array.from({ length: Number(process.env.TABS ?? 8) }, (_, i) => [`tab-${i}`, { ...play({ mode: 'cover' }), run: panel(i), scroll: true }])),
   song: { ...play({ mode: 'text' }), run: async (p) => { await p.getByRole('button', { name: 'Текст пісні' }).click(); } },
-  spotify: { run: async (p) => { await p.getByText('Підключити Spotify').click(); }, scroll: true },
-  search: { run: async (p) => { await p.getByText('Знайти пісню').click(); await p.getByLabel('Назва').fill('перепрограмовування'); await p.keyboard.press('Enter'); await p.locator('.result').first().waitFor(); } },
-  add: { run: async (p) => { await p.getByText('Мої тексти').click(); await p.getByRole('button', { name: 'Додати текст' }).click(); }, scroll: true },
+  spotify: { run: async (p) => { await p.getByRole('button', { name: /^Spotify/ }).click(); }, scroll: true },
+  search: { run: async (p) => { await p.getByRole('button', { name: /^Знайти/ }).click(); await p.getByLabel('Назва').fill('перепрограмовування'); await p.keyboard.press('Enter'); await p.locator('.result').first().waitFor(); } },
+  add: { run: async (p) => { await p.getByRole('button', { name: /^Тексти/ }).click(); await p.getByRole('button', { name: 'Додати текст' }).click(); }, scroll: true },
   library: { run: async (p) => {
-    await p.getByText('Мої тексти').click(); await p.getByRole('button', { name: 'Додати текст' }).click();
+    await p.getByRole('button', { name: /^Тексти/ }).click(); await p.getByRole('button', { name: 'Додати текст' }).click();
     await p.getByLabel('Назва').fill('Електрогідродинамічне перепрограмовування водосховища'); await p.getByLabel('Виконавець').fill('Всеукраїнське Об’єднання Експериментальних Виконавців'); await p.getByLabel('Слова').fill('[00:00.00]слова');
     await p.getByRole('button', { name: 'Зберегти', exact: true }).click(); await p.locator('.result').waitFor();
   } },
   sync: { run: async (p) => {
-    await p.getByText('Мої тексти').click(); await p.getByRole('button', { name: 'Додати текст' }).click();
+    await p.getByRole('button', { name: /^Тексти/ }).click(); await p.getByRole('button', { name: 'Додати текст' }).click();
     await p.getByLabel('Назва').fill('Моя пісня'); await p.getByLabel('Слова').fill('перший рядок\nдругий рядок, трохи довший за інші, щоб перенісся\nтретій рядок\nчетвертий\nп’ятий');
     await p.getByRole('button', { name: 'Зберегти й синхронізувати' }).click();
     const d = p.getByRole('dialog', { name: 'Синхронізація' }); await d.getByRole('button', { name: 'Грати' }).click(); await p.waitForTimeout(700); await d.locator('.sync-tap').click();

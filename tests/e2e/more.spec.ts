@@ -11,7 +11,7 @@ test('вікно Spotify: стан, від’єднання, адреса, вх�
   const api = await mockApis(page);
   api.state.mode = 'empty';
   await page.goto('./');
-  await page.locator('.card', { hasText: 'Spotify' }).first().click();
+  await page.locator('.poster button', { hasText: 'Spotify' }).first().click();
   await expect(page.getByText('Підключено, музика не грає')).toBeVisible({ timeout: 7000 });
   await btn(page, 'Від’єднати').click();
   await btn(page, 'Точно від’єднати?').click();
@@ -39,7 +39,7 @@ test('черга: прибрати, додати, наступна й попер
   await page.addInitScript(() => localStorage.setItem('spivnyk.settings', '{"hideAfter":0}'));
   await page.goto('./');
   let choose = page.waitForEvent('filechooser');
-  await page.getByText('Відкрити свою музику').click();
+  await page.getByRole('button', { name: /^Музика/ }).click();
   await (await choose).setFiles(['tests/fixtures/one.mp3', 'tests/fixtures/two.mp3']);
   const title = page.locator('.player .title');
   await expect(title).toHaveText('Вигадана пісня', { timeout: 8000 });
@@ -57,7 +57,7 @@ test('черга: прибрати, додати, наступна й попер
   await expect(page.locator('.own-row')).toHaveCount(2);
   await btn(page, 'Закрити').click();
   await btn(page, 'На головну').click();
-  await page.locator('.card', { hasText: 'Повернутися до своїх файлів' }).click();
+  await page.locator('.poster button', { hasText: 'Назад' }).click();
   await expect(title).toHaveText('Вигадана пісня');
   await expect(btn(page, 'Черга')).toBeVisible();
   expect(errors).toEqual([]);
@@ -66,7 +66,7 @@ test('черга: прибрати, додати, наступна й попер
 test('синхронізація: пауза ставить кінець рядка, −3 с, повернення до рядка', async ({ page }) => {
   await mockApis(page, { signedIn: false });
   await page.goto('./');
-  await page.getByText('Мої тексти').click();
+  await page.getByRole('button', { name: /^Тексти/ }).click();
   await btn(page, 'Додати текст').click();
   await page.getByLabel('Назва').fill('Пауза');
   await page.getByLabel('Слова').fill('один\nдва');

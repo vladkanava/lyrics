@@ -9,8 +9,8 @@ import { SpotifySource, type SpotifyStatus } from './sources/spotify';
 import type { LyricsRecord, Source, SourceEvent, Track } from './types';
 import { Background } from './ui/background';
 import { coverArt } from './ui/cover';
-import { formatTime, h, icon, iconButton, isIos, isStandalone, pickFiles, setIcon } from './ui/dom';
-import { fitText, soften } from './ui/fit';
+import { formatTime, h, iconButton, isIos, isStandalone, pickFiles, setIcon } from './ui/dom';
+import { fitText } from './ui/fit';
 import { LyricsView } from './ui/lyrics';
 import { toast } from './ui/panels';
 import * as dialogs from './ui/dialogs';
@@ -129,7 +129,7 @@ export class App {
     });
     this.applyMode();
     this.applyStyle();
-    new ResizeObserver(() => this.fit()).observe(this.root);
+    new ResizeObserver(() => (this.atHome ? this.fitHome() : this.fit())).observe(this.root);
     void document.fonts?.ready.then(() => this.fit());
     this.bindActivity();
     this.bindKeys();
@@ -630,6 +630,7 @@ export class App {
 
   private showPlayer(): void {
     this.atHome = false;
+    this.paper(false);
     this.home.hidden = true;
     this.player.hidden = false;
     this.fit();
@@ -644,11 +645,18 @@ export class App {
     if (this.active !== this.local) this.active = null;
     this.player.hidden = true;
     this.home.hidden = false;
+    this.paper(true);
     this.root.classList.remove('idle');
     clearTimeout(this.idleTimer);
     document.title = 'Співник';
     void this.keepAwake();
     this.renderHome();
+  }
+
+  /** Головна непрозора: тло під нею не малюємо, а смугу браузера фарбуємо в її колір. */
+  private paper(on: boolean): void {
+    this.bg.rest(on);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', on ? '#f04a2a' : '#14181a');
   }
 
   private onSpotifyStatus(s: SpotifyStatus): void {
@@ -665,10 +673,11 @@ export class App {
 
   private renderHome(): void {
     const s = this.spotify;
-    const card = (ic: Parameters<typeof icon>[0], title: string, text: string, onclick: () => void, cls = '') =>
-      h('button', { type: 'button', class: `card ${cls}`, onclick }, icon(ic), h('span', { class: 'card-text' }, h('b', {}, soften(title)), h('span', {}, soften(text))), icon('chevron'));
+    /** Рядок плаката: велике слово й пояснення під ним. */
+    const row = (word: string, about: string, onclick: () => void, cls = '') =>
+      h('button', { type: 'button', class: cls, onclick }, h('b', {}, word), h('span', {}, about));
     const sp: Record<SpotifyStatus['kind'], string> = {
-      off: 'Текст сам іде за піснею, що грає у твоєму Spotify.',
+      off: 'Підключити свій акаунт',
       connecting: 'З’єднуюся…',
       idle: 'Підключено. Увімкни пісню, і текст з’явиться тут.',
       ok: 'Підключено.',
@@ -682,23 +691,32 @@ export class App {
     this.home.replaceChildren(
       h('header', { class: 'home-head' }, h('h1', {}, 'Співник'),
         iconButton('settings', 'Налаштування', () => openSettings(this))),
-      h('p', { class: 'home-lead' }, 'Слова пісні на весь екран, рядок за рядком.'),
-      h('div', { class: 'cards' },
-        PREVIEW
-          ? h('p', { class: 'home-tip' }, 'Це попередній перегляд. Тут працюють приклад, свої файли й тексти; Spotify і пошук запрацюють після публікації сайту.')
-          : live
-          ? card('wave', bareTitle(live.title), `${live.artists.join(', ')} · зараз у Spotify`, () => this.use(s), 'live')
-          : card('wave', s.status.kind === 'off' || s.status.kind === 'signin' ? 'Підключити Spotify' : 'Spotify', sp[s.status.kind], () => dialogs.openSpotify(this)),
-        localTrack
-          ? card('file', localTrack.title, 'Повернутися до своїх файлів', () => this.use(this.local), 'live')
-          : null,
-        card('file', 'Відкрити свою музику', 'Файли з телефона чи комп’ютера, можна кілька одразу.', () => void this.openFiles()),
-        PREVIEW ? null : card('search', 'Знайти пісню', 'За назвою й виконавцем, якщо музика грає деінде.', () => dialogs.openSearch(this, false)),
-        card('book', 'Мої тексти', 'Додані вручну й синхронізовані тобою.', () => dialogs.openLibrary(this)),
+      PREVIEW ? h('p', { class: 'home-tip' }, 'Це попередній перегляд. Тут працюють приклад, свої файли й тексти; Spotify і пошук запрацюють після публікації сайту.') : '',
+      h('div', { class: 'poster' },
+        PREVIEW ? null
+          : live ? row('Слова', '', () => this.use(s), 'live')
+          : row('Spotify', sp[s.status.kind], () => dialogs.openSpotify(this)),
+        localTrack ? row('Назад', '', () => this.use(this.local), 'back') : null,
+        row('Музика', 'Відкрити свої файли', () => void this.openFiles()),
+        PREVIEW ? null : row('Знайти', 'За назвою й виконавцем', () => dialogs.openSearch(this, false)),
+        row('Тексти', 'Додані й синхронізовані тобою', () => dialogs.openLibrary(this)),
+        row('Приклад', 'Подивитися, як це виглядає', () => this.openDemo()),
       ),
-      h('button', { type: 'button', class: 'link', onclick: () => this.openDemo() }, 'Подивитися, як це виглядає'),
       !PREVIEW && isIos && !isStandalone() ? h('p', { class: 'home-tip' }, 'Щоб відкривати на весь екран: «Поділитися» → «На початковий екран».') : '',
     );
+    this.fitHome();
+  }
+
+  /** Назви пісень у рядках плаката: не більше двох рядків, без обірваних слів. */
+  private fitHome(): void {
+    const put = (cls: string, t: Track | null | undefined, tail = '') => {
+      const el = this.home.querySelector<HTMLElement>(`.${cls} span`);
+      if (!el || !t) return;
+      const by = t.artists.join(', ');
+      fitText(el, [t.title, by].filter(Boolean).join(', ') + tail, 2, 0.88, bareTitle(t.title) + tail);
+    };
+    put('live', this.spotify.track);
+    put('back', this.local.track, ' · твої файли');
   }
 
   openDemo(): void {

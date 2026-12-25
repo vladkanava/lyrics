@@ -20,8 +20,8 @@ const title = (p: Page) => p.locator('.player .title');
 
 test('не увійшли: усі картки й посилання головної відкривають своє', async ({ page }) => {
   const { errors } = await start(page, { signedIn: false });
-  for (const [card, head] of [['Підключити Spotify', 'Spotify'], ['Знайти пісню', 'Знайти пісню'], ['Мої тексти', 'Мої тексти']]) {
-    await page.locator('.card', { hasText: card }).click();
+  for (const [card, head] of [['Spotify', 'Spotify'], ['Знайти', 'Знайти пісню'], ['Тексти', 'Мої тексти']]) {
+    await page.locator('.poster button', { hasText: card }).click();
     await expect(page.getByRole('dialog', { name: head })).toBeVisible();
     await btn(page, 'Закрити').click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -33,8 +33,40 @@ test('не увійшли: усі картки й посилання голов�
   await expect(page.getByRole('dialog', { name: 'Налаштування' })).toBeVisible();
   await btn(page, 'Закрити').click();
   await btn(page, 'На головну').click();
-  await btn(page, 'Подивитися, як це виглядає').click();
+  await btn(page, /^Приклад/).click();
   await expect(title(page)).toHaveText('Вікна навпроти');
+  expect(errors).toEqual([]);
+});
+
+test('головна «Плакат»: верстка на всіх розмірах, пісня з довгою назвою, свої файли', async ({ page }) => {
+  test.setTimeout(120_000);
+  const { errors } = await start(page, { song: SONGS.long, position: 5 });
+  await expect(line(page)).toBeVisible({ timeout: 9000 });
+  await btn(page, 'На головну').click();
+  const bad: string[] = [];
+  const all = async (state: string) => {
+    for (const [width, height] of SIZES) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(150);
+      bad.push(...(await page.evaluate(audit)).map((x: string) => `${width}×${height} ${state}: ${x}`));
+      // Рядки заповнюють екран до низу й не лишають порожньої клітинки.
+      const hole = await page.evaluate(() => {
+        const p = document.querySelector('.poster')!.getBoundingClientRect();
+        const area = [...document.querySelectorAll('.poster button')].reduce((s, b) => s + b.getBoundingClientRect().width * b.getBoundingClientRect().height, 0);
+        return p.bottom < innerHeight - 1 || area / (p.width * p.height) < 0.93;
+      });
+      if (hole) bad.push(`${width}×${height} ${state}: порожнє місце`);
+    }
+  };
+  await all('грає');
+  const choose = page.waitForEvent('filechooser');
+  await btn(page, /^Музика/).click();
+  await (await choose).setFiles(['tests/fixtures/one.mp3']);
+  await expect(title(page)).toHaveText('Вигадана пісня', { timeout: 8000 });
+  await btn(page, 'На головну').click();
+  await expect(page.locator('.poster button')).toHaveCount(6);
+  await all('грає і свої файли');
+  expect(bad).toEqual([]);
   expect(errors).toEqual([]);
 });
 
@@ -67,7 +99,7 @@ test('пауза на старті: головна показує пісню, д
   api.state.position = 21;
   api.state.playing = false;
   await page.goto('./');
-  await page.locator('.card.live', { hasText: 'Море на стінах' }).click({ timeout: 8000 });
+  await page.locator('.poster .live', { hasText: 'Море на стінах' }).click({ timeout: 8000 });
   await expect(line(page)).toHaveText('Ми малюємо море на стінах', { timeout: 6000 });
   expect(errors).toEqual([]);
 });
@@ -172,7 +204,7 @@ test('сервіс текстів не відповідає: повтор і с�
 test('власний текст: редагування назви не лишає двійника, вибраний власний оновлюється й видаляється', async ({ page }) => {
   await start(page, { song: SONGS.none, position: 3 });
   await btn(page, 'На головну').click({ timeout: 9000 });
-  await page.getByText('Мої тексти').click();
+  await page.getByRole('button', { name: /^Тексти/ }).click();
   await btn(page, 'Додати текст').click();
   await settled(page);
   await page.getByLabel('Назва').fill('Чернетка');
@@ -189,7 +221,7 @@ test('власний текст: редагування назви не лиша
   await expect(page.locator('.result')).toContainText('Готове');
   await btn(page, 'Закрити').click();
   // Прив’язуємо власний текст з іншою назвою до пісні, що грає.
-  await page.locator('.card.live').click();
+  await page.locator('.poster .live').click();
   await btn(page, 'Знайти вручну').click({ timeout: 9000 });
   await page.getByLabel('Назва').fill('Готове');
   await page.getByLabel('Виконавець').fill('');
@@ -212,7 +244,7 @@ test('власний текст: редагування назви не лиша
 
 test('видалення з бібліотеки можна скасувати; підказка переживає закриття панелі', async ({ page }) => {
   await start(page, { signedIn: false });
-  await page.getByText('Мої тексти').click();
+  await page.getByRole('button', { name: /^Тексти/ }).click();
   await btn(page, 'Додати текст').click();
   await settled(page);
   await page.getByLabel('Назва').fill('Одна');

@@ -108,8 +108,16 @@ export class Background {
     this.wake();
   }
 
+  private resting = false;
+
+  /** Не малює, поки тло повністю закрите. */
+  rest(on: boolean): void {
+    this.resting = on;
+    if (!on) this.wake();
+  }
+
   wake(): void {
-    if (!this.raf && document.visibilityState === 'visible') this.raf = requestAnimationFrame(this.frame);
+    if (!this.raf && !this.resting && document.visibilityState === 'visible') this.raf = requestAnimationFrame(this.frame);
   }
 
   private still(): boolean {
@@ -199,7 +207,7 @@ export class Background {
 
   private frame = (now: number) => {
     this.raf = 0;
-    if (document.visibilityState !== 'visible' || !this.gl) {
+    if (document.visibilityState !== 'visible' || this.resting || !this.gl) {
       this.last = 0;
       return;
     }

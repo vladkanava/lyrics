@@ -65,40 +65,44 @@ button { background: none; border: 0; padding: 0; cursor: pointer; touch-action:
 
 /* ---------- головна ---------- */
 
+/* Плакат: кожна дія — слово на всю ширину. Лінії між рядками — це тло, що видно в проміжках. */
 .home {
-  position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none;
-  padding: calc(var(--st) + 28px) calc(var(--sr) + 22px) calc(var(--sb) + 28px) calc(var(--sl) + 22px);
-  display: flex; flex-direction: column; max-width: 620px; margin-inline: auto;
+  --paper: #f04a2a; --press: #160806;
+  position: absolute; inset: 0; overflow: hidden auto; scrollbar-width: none; display: flex; flex-direction: column;
+  padding-top: calc(var(--st) + 8px); background: var(--paper); color: var(--press);
 }
-.home-head { display: flex; align-items: center; justify-content: space-between; margin-top: auto; }
-.home h1 { font-size: 44px; line-height: 1.05; font-weight: 800; letter-spacing: -0.025em; }
-.home-lead { font-size: 19px; color: var(--ink-2); margin: 8px 0 28px; max-width: 24em; text-wrap: pretty; }
-.cards { display: grid; gap: 10px; }
-.card {
-  display: flex; align-items: center; gap: 16px; width: 100%; text-align: start; padding: 16px 16px 16px 18px; min-height: 76px;
-  border-radius: 24px; background: var(--glass); box-shadow: var(--rim); backdrop-filter: var(--glass-blur);
-  transition: transform 0.4s var(--spring), background 0.2s;
+.home :focus-visible { outline: 3px solid var(--press); outline-offset: -7px; }
+.home-head { display: flex; align-items: center; justify-content: space-between; flex: none; padding: 0 calc(var(--sr) + 14px) 6px calc(var(--sl) + 16px); }
+.home h1 { font-size: 17px; font-weight: 700; }
+.home .icon-btn:active { background: rgb(22 8 6 / 0.16); }
+.poster { flex: 1 0 auto; display: grid; gap: 3px; padding-top: 3px; background: var(--press); }
+.poster button {
+  min-width: 0; min-height: 76px; display: flex; flex-direction: column; justify-content: center; text-align: start;
+  padding: 8px calc(var(--sr) + 16px) 8px calc(var(--sl) + 14px); background: var(--paper);
 }
-.card:active { transform: scale(0.98); }
-.card.live { background: rgb(255 255 255 / 0.2); }
-.card-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
-.card-text b { font-weight: 650; font-size: 18px; }
-.card-text > * { overflow-wrap: anywhere; }
-.card-text span { color: var(--ink-2); font-size: 15px; }
-.card > .icon:last-child { width: 18px; opacity: 0.5; }
-.home-tip { color: var(--ink-3); font-size: 14.5px; padding: 0 18px; margin-bottom: auto; }
-.cards .home-tip { margin: 0 0 6px; padding-inline: 2px; color: var(--ink-2); }
-.link:has(+ .home-tip) { margin-bottom: 0; }
-.link { align-self: start; padding: 12px 18px; min-height: 44px; margin: 14px 0 auto; color: var(--ink-2); font-size: 16px; text-decoration: underline; text-decoration-color: rgb(255 255 255 / 0.3); text-underline-offset: 4px; }
+.poster button:last-child { padding-bottom: calc(var(--sb) + 8px); }
+.poster b { font-size: clamp(44px, min(16.6vw, 11.5vh), 132px); line-height: 0.95; font-weight: 900; letter-spacing: -0.055em; text-transform: uppercase; }
+.poster:has(button:nth-child(6)) b { font-size: clamp(38px, min(16.6vw, 8.2vh), 132px); }
+.poster span { --fit: 1; font-size: calc(15.5px * var(--fit)); line-height: 1.25; font-weight: 600; margin-top: 6px; }
+.poster .live, .poster button:active { background: var(--press); color: #fff; }
+.poster .live:active { background: #fff; color: var(--press); }
+.poster .live:focus-visible, .poster button:active:focus-visible { outline-color: #fff; }
+.home-tip { flex: none; padding: 10px calc(var(--sr) + 16px) calc(var(--sb) + 10px) calc(var(--sl) + 16px); font-size: 14.5px; font-weight: 600; }
+.home-head + .home-tip { padding-bottom: 12px; }
+.poster:has(+ .home-tip) button:last-child { padding-bottom: 8px; }
 
-@media (max-height: 520px) and (min-width: 700px) {
-  .home { max-width: 860px; padding-top: calc(var(--st) + 18px); }
-  .home h1 { font-size: 36px; }
-  .home-lead { margin: 2px 0 16px; }
-  .cards { grid-template-columns: 1fr 1fr; }
-  .link { margin-top: 6px; }
+@media (min-aspect-ratio: 1/1) {
+  .poster { grid-template-columns: 1fr 1fr; }
+  /* Непарна кількість: перший рядок на всю ширину, щоб не лишалося порожньої клітинки. */
+  .poster button:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
+  .poster b, .poster:has(button:nth-child(6)) b { font-size: clamp(38px, min(7.2vw, 15vh), 132px); }
+  .poster button { min-height: 68px; }
+  .poster span { margin-top: 4px; }
+  /* Унизу стоять дві клітинки, тож місце під смугу iPhone потрібне обом. */
+  .poster button:nth-last-child(2) { padding-bottom: calc(var(--sb) + 8px); }
+  .poster:has(+ .home-tip) button:nth-last-child(2) { padding-bottom: 8px; }
 }
-@media (min-width: 1400px) and (min-height: 800px) { .home { zoom: 1.2; } }
+@media (min-width: 1200px) and (min-height: 700px) { .poster span { font-size: calc(19px * var(--fit)); } .home h1 { font-size: 20px; } .poster button { padding-left: calc(var(--sl) + 24px); } .home-head { padding-inline: 26px 20px; } }
 
 /* ---------- програвач ---------- */
 
@@ -602,7 +606,9 @@ details > * + * { margin-top: 10px; }
   .icon-btn:hover { background: rgb(255 255 255 / 0.18); }
   .btn:hover { background: rgb(255 255 255 / 0.24); }
   .btn.primary:hover { background: rgb(255 255 255 / 0.9); }
-  .card:hover { background: rgb(80 82 86 / 0.46); }
+  .poster button:hover { background: var(--press); color: #fff; }
+  .poster .live:hover { background: #2e1712; }
+  .home .icon-btn:hover { background: rgb(22 8 6 / 0.14); }
   .result:hover, .field.nav:hover { background: rgb(255 255 255 / 0.08); }
 }
 

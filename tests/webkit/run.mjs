@@ -276,8 +276,8 @@ try {
     server.closeAllConnections();
     await new Promise((r) => server.close(r));
     await go();
-    await until('головна', () => js("return document.body.textContent.includes('Мої тексти')"));
-    await js("[...document.querySelectorAll('.card')].find(c=>c.textContent.includes('Мої тексти')).click()");
+    await until('головна', () => js("return document.body.textContent.includes('Тексти')"));
+    await js("[...document.querySelectorAll('.poster button')].find(c=>c.textContent.includes('Тексти')).click()");
     await until('бібліотека', () => js("return !!document.querySelector('.result')"));
     await js("document.querySelector('.result').click()");
     await sleep(800);

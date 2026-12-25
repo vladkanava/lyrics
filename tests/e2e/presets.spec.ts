@@ -187,6 +187,6 @@ test('зіпсовані налаштування не ламають засто
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('./');
-  await expect(page.getByText('Мої тексти')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Тексти/ })).toBeVisible();
   expect(errors).toEqual([]);
 });

@@ -81,7 +81,7 @@ test.describe('Spotify', () => {
     api.state.mode = 'expired';
     await page.goto('./');
     await expect(page.locator('.toast')).toContainText('Увійди ще раз');
-    await expect(page.getByText('Підключити Spotify')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Spotify/ })).toBeVisible();
   });
 
   test('реклама, тиша й чужий акаунт', async ({ page }) => {
@@ -105,7 +105,7 @@ test.describe('Spotify', () => {
       const back = `${asked.searchParams.get('redirect_uri')}?code=abc&state=${asked.searchParams.get('state')}`;
       return r.fulfill({ contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(back)})</script>` });
     });
-    await page.getByText('Підключити Spotify').click();
+    await page.getByRole('button', { name: /^Spotify/ }).click();
     await page.getByLabel('Client ID').fill('коротко');
     await btn(page, 'Увійти у Spotify').click();
     await expect(page.getByText('Client ID має 32 символи')).toBeVisible();
@@ -213,7 +213,7 @@ test.describe('тексти', () => {
 test.describe('інші джерела', () => {
   test('ручний пошук запускає годинник без звуку', async ({ page }) => {
     await open(page, { signedIn: false });
-    await page.getByText('Знайти пісню').click();
+    await page.getByRole('button', { name: /^Знайти/ }).click();
     await page.getByLabel('Назва').fill('Друга пісня');
     await page.keyboard.press('Enter');
     await page.locator('.result').first().click();
@@ -225,7 +225,7 @@ test.describe('інші джерела', () => {
   test('свої файли: теги, обкладинка, текст, черга', async ({ page }) => {
     const { errors } = await open(page, { signedIn: false });
     const choose = page.waitForEvent('filechooser');
-    await page.getByText('Відкрити свою музику').click();
+    await page.getByRole('button', { name: /^Музика/ }).click();
     await (await choose).setFiles(['tests/fixtures/one.mp3', 'tests/fixtures/two.mp3']);
     await expect(page.locator('.title')).toHaveText('Вигадана пісня', { timeout: 8000 });
     await expect(page.locator('.artist')).toHaveText('Тестовий гурт');
@@ -245,7 +245,7 @@ test.describe('інші джерела', () => {
   test('файл .lrc поруч із музикою', async ({ page }) => {
     await open(page, { signedIn: false });
     const choose = page.waitForEvent('filechooser');
-    await page.getByText('Відкрити свою музику').click();
+    await page.getByRole('button', { name: /^Музика/ }).click();
     await (await choose).setFiles([
       { name: 'Мій запис.mp3', mimeType: 'audio/mpeg', buffer: (await import('node:fs')).readFileSync('tests/fixtures/two.mp3') },
       { name: 'Мій запис.lrc', mimeType: '', buffer: Buffer.from('[00:00.00]Рядок із файлу поруч') },
@@ -255,7 +255,7 @@ test.describe('інші джерела', () => {
 
   test('редактор синхронізації створює власний LRC', async ({ page }) => {
     await open(page, { signedIn: false });
-    await page.getByText('Мої тексти').click();
+    await page.getByRole('button', { name: /^Тексти/ }).click();
     await btn(page, 'Додати текст').click();
     await page.getByLabel('Назва').fill('Моя пісня');
     await page.getByLabel('Виконавець').fill('Я');
@@ -289,7 +289,7 @@ test.describe('інші джерела', () => {
 
   test('незбережений текст не губиться від випадкового закриття', async ({ page }) => {
     await open(page, { signedIn: false });
-    await page.getByText('Мої тексти').click();
+    await page.getByRole('button', { name: /^Тексти/ }).click();
     await btn(page, 'Додати текст').click();
     await page.getByLabel('Слова').fill('довго набирав');
     await page.keyboard.press('Escape');
@@ -301,7 +301,7 @@ test.describe('інші джерела', () => {
 
   test('копія текстів і відновлення', async ({ page }) => {
     await open(page, { signedIn: false });
-    await page.getByText('Мої тексти').click();
+    await page.getByRole('button', { name: /^Тексти/ }).click();
     const pick = page.waitForEvent('filechooser');
     await btn(page, 'Імпортувати файли').click();
     await (await pick).setFiles([{ name: 'Гурт - Пісня.txt', mimeType: 'text/plain', buffer: Buffer.from('слова') }]);
@@ -529,7 +529,7 @@ test.describe('офлайн', () => {
     test.skip(browserName === 'webkit', 'WebKit у Playwright не вміє setOffline зі service worker');
     await open(page, { signedIn: false });
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
-    await page.getByText('Мої тексти').click();
+    await page.getByRole('button', { name: /^Тексти/ }).click();
     await btn(page, 'Додати текст').click();
     await page.getByLabel('Назва').fill('Офлайн');
     await page.getByLabel('Слова').fill('[00:00.00]Працює без мережі');
@@ -537,7 +537,7 @@ test.describe('офлайн', () => {
     await expect(page.locator('.toast')).toContainText('Збережено');
     await context.setOffline(true);
     await page.reload();
-    await page.getByText('Мої тексти').click();
+    await page.getByRole('button', { name: /^Тексти/ }).click();
     await page.locator('.result', { hasText: 'Офлайн' }).click();
     await expect(line(page)).toHaveText('Працює без мережі', { timeout: 6000 });
     expect(await page.evaluate(() => fetch('assets/nope.js').then(() => 'ok', () => 'fail'))).toBe('fail');
