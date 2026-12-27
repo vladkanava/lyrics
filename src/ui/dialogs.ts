@@ -4,6 +4,7 @@ import { recordFromChoice, searchLrclib, searchPlan, type LrclibItem } from '../
 import { isLrc, lrcMeta, parseLrc } from '../core/lrc';
 import { parseFileName, searchableText, songKey } from '../core/names';
 
+import { copyText, native } from '../ios/native';
 import { getClientId, handleReturn, isSignedIn, looksLikeClientId, redirectUri, setClientId, signIn, signOut } from '../sources/spotify-auth';
 import type { LyricsRecord, Track } from '../types';
 import { formatTime, h, icon, iconButton, pickFiles, saveFile } from './dom';
@@ -48,7 +49,10 @@ export function openSpotify(app: App): void {
         return;
       }
       try {
-        await signIn();
+        const r = await signIn();
+        if (!r) return;
+        if (r.kind === 'ok') { toast('Spotify підключено.'); app.spotify.start(); draw(); }
+        else if (r.kind === 'error') err.textContent = r.message;
       } catch (e) {
         err.textContent = (e as Error).message;
       }
@@ -58,7 +62,7 @@ export function openSpotify(app: App): void {
         type: 'button', class: 'btn small',
         onclick: (e: Event) => {
           const b = e.currentTarget as HTMLButtonElement;
-          void navigator.clipboard.writeText(text).then(
+          void copyText(text).then(
             () => { b.textContent = 'Скопійовано'; setTimeout(() => (b.textContent = 'Скопіювати'), 1600); },
             () => toast('Не вдалося скопіювати, виділи адресу вручну.'),
           );
@@ -77,7 +81,7 @@ export function openSpotify(app: App): void {
       h('ol', { class: 'steps' },
         h('li', {}, 'Відкрий ', h('a', { href: 'https://developer.spotify.com/dashboard', target: '_blank', rel: 'noopener' }, 'developer.spotify.com'), ' і ввійди своїм акаунтом Spotify.'),
         h('li', {}, 'Dashboard → ', h('b', {}, 'Create app'), '. Назва й опис будь-які, наприклад «Співник».'),
-        h('li', {}, 'У поле ', h('b', {}, 'Redirect URIs'), ' встав точно цю адресу, разом зі скісною рискою в кінці, і натисни ', h('b', {}, 'Add'), ':', copyable(redirectUri())),
+        h('li', {}, 'У поле ', h('b', {}, 'Redirect URIs'), native ? ' додай точно цю адресу (адресу вебверсії не видаляй) і натисни ' : ' встав точно цю адресу, разом зі скісною рискою в кінці, і натисни ', h('b', {}, 'Add'), ':', copyable(redirectUri())),
         h('li', {}, 'Познач ', h('b', {}, 'Web API'), ', прийми умови й натисни ', h('b', {}, 'Save'), '.'),
         h('li', {}, 'Відкрий ', h('b', {}, 'Settings'), ' застосунку, скопіюй ', h('b', {}, 'Client ID'), ' і встав сюди. Client Secret не потрібен, нікому його не показуй.'),
       ),
@@ -88,7 +92,7 @@ export function openSpotify(app: App): void {
         note('З лютого 2026 року Spotify пускає такі застосунки лише тоді, коли в їхнього власника є Premium.'),
         note('Одним Client ID можуть користуватися до п’яти людей. Щоб додати брата: Dashboard → застосунок → Settings → User Management, впиши його ім’я й пошту від Spotify. Далі він відкриває «Співник» у себе, вставляє той самий Client ID і входить своїм акаунтом.'),
       ),
-      h('details', {}, h('summary', {}, 'Вхід відкрився в іншому вікні?'),
+      native ? '' : h('details', {}, h('summary', {}, 'Вхід відкрився в іншому вікні?'),
         note('Якщо після входу Spotify відкрив браузер, а не застосунок, скопіюй там посилання і встав сюди.'),
         group('', h('label', { class: 'field stack' }, h('span', {}, 'Посилання після входу'), link)),
         h('div', { class: 'row-btns' }, action('Завершити вхід', () => void handleReturn(link.value.trim()).then((r) => {
@@ -109,7 +113,7 @@ export function showReturnLink(link: string): void {
   const p = new Panel('Майже готово');
   p.open(
     note('Вхід почався в іншому вікні. Скопіюй це посилання, повернися у «Співник» → Spotify → «Вхід відкрився в іншому вікні?» і встав його там.'),
-    h('div', { class: 'row-btns' }, action('Скопіювати посилання', () => void navigator.clipboard.writeText(link).then(() => toast('Скопійовано.'), () => toast('Не вдалося скопіювати.')), 'primary')),
+    h('div', { class: 'row-btns' }, action('Скопіювати посилання', () => void copyText(link).then(() => toast('Скопійовано.'), () => toast('Не вдалося скопіювати.')), 'primary')),
   );
 }
 

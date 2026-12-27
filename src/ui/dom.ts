@@ -1,3 +1,5 @@
+import { native } from '../ios/native';
+
 type Child = Node | string | null | undefined | false;
 type Props = Record<string, unknown>;
 
@@ -27,6 +29,7 @@ export function formatTime(seconds: number): string {
 /** На iPhone у застосунку з головного екрана завантаження ненадійні, тому там пропонуємо «Поділитися» → «Зберегти у Файли». */
 export function saveFile(name: string, text: string, type = 'text/plain'): void {
   const clean = name.replace(/[\\/:*?"<>|]+/g, ' ').trim();
+  if (native) return void native.call('share', { name: clean, text });
   const file = isIos ? new File([text], clean, { type }) : null;
   if (file && navigator.canShare?.({ files: [file] })) {
     void navigator.share({ files: [file] }).catch((e: DOMException) => e.name !== 'AbortError' && download(clean, text, type));
@@ -46,6 +49,10 @@ export const isStandalone = () =>
 
 /** Вибір файлів. iOS не знає типу .lrc, тому там показуємо всі файли. */
 export function pickFiles(accept: string, multiple: boolean): Promise<File[]> {
+  if (native) {
+    // Системне вікно «Файли» відкриває оболонка й віддає самі файли через свою адресу.
+    return native.call('pick', { multiple }).then((list) => Promise.all(list.map(async (f) => new File([await (await fetch(f.url)).blob()], f.name, { type: f.type })))).catch(() => []);
+  }
   return new Promise((resolve) => {
     const input = h('input', { type: 'file', multiple, hidden: true });
     if (!isIos) input.accept = accept;

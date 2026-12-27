@@ -14,9 +14,12 @@ import { fitText } from './ui/fit';
 import { LyricsView } from './ui/lyrics';
 import { toast } from './ui/panels';
 import * as dialogs from './ui/dialogs';
-import { FONTS, loadOwnFont } from './ui/font';
+import { paintLook } from './ui/look';
 import { openSettings } from './ui/settings-panel';
 import { openSyncEditor } from './ui/sync-editor';
+import { native } from './ios/native';
+import type { Content } from './tv/link';
+import { TvRemote } from './tv/remote';
 
 type View =
   | 'loading' | 'synced' | 'plain' | 'none' | 'instrumental' | 'offline' | 'ad' | 'episode';
@@ -29,6 +32,16 @@ export class App {
   record: LyricsRecord | null = null;
   /** Зсув для цієї пісні, мс; додатний показує текст раніше. */
   offset = 0;
+
+  readonly tv = new TvRemote({
+    track: () => (this.atHome ? null : (this.active?.track ?? null)),
+    content: () => this.tvContent,
+    beat: () => {
+      const s = this.active?.state() ?? { playing: false, position: 0, duration: 0 };
+      return { ...s, shift: (this.offset - settings.value.latency) / 1000 };
+    },
+  });
+  private tvContent: Content = { kind: 'loading' };
 
   private root = h('div', { id: 'app' });
   private lyrics = new LyricsView();
@@ -126,6 +139,7 @@ export class App {
       this.paint();
       this.armIdle();
       if (key === 'awake') void this.keepAwake();
+      if (key === 'latency') this.tv.beat();
     });
     this.applyMode();
     this.applyStyle();
@@ -146,6 +160,10 @@ export class App {
     window.addEventListener('online', () => {
       if (this.view === 'offline') void this.loadLyrics();
     });
+    this.tv.onChange = (on) => {
+      toast(on ? 'Текст показано на телевізорі.' : 'Телевізор відключено. Текст лишається тут.');
+      void this.keepAwake();
+    };
     this.renderHome();
     this.spotify.start();
   }
@@ -221,6 +239,8 @@ export class App {
     void this.bg.show(t.cover, `${t.artists[0] ?? ''}${t.title}`);
     this.lastSecond = -1;
     this.scrubbing = false;
+    this.tvContent = { kind: 'loading' };
+    this.tv.show();
     this.paintCaps();
     this.fit();
     this.onState();
@@ -235,6 +255,7 @@ export class App {
     setIcon(this.btnPlay, playing ? 'pause' : 'play', playing ? 'Пауза' : 'Грати');
     this.root.classList.toggle('paused', !playing);
     this.bg.playing = playing;
+    this.tv.beat();
     this.lastSecond = -1;
     this.paint();
     this.kick();
@@ -408,11 +429,13 @@ export class App {
       const cues = buildCues(parseLrc(r.synced));
       if (cues.length) {
         this.lyrics.setCues(cues, this.lyricTime());
+        this.tvContent = { kind: 'synced', cues };
         return this.setView('synced');
       }
     }
     if (r.plain?.trim()) {
       this.lyrics.setPlain(r.plain);
+      this.tvContent = { kind: 'plain', text: r.plain };
       this.lyrics.el.firstElementChild?.append(
         h('div', { class: 'plain-end' }, h('p', {}, 'Цей текст без позначок часу.'),
           h('button', { type: 'button', class: 'btn', onclick: () => openSyncEditor(this) }, 'Синхронізувати самому')),
@@ -425,13 +448,17 @@ export class App {
   private setView(v: View): void {
     this.view = v;
     this.player.dataset.view = v;
+    this.tv.show();
     this.paintCaps();
     const find = () => h('button', { type: 'button', class: 'btn', onclick: () => dialogs.openSearch(this, true) }, 'Знайти вручну');
     const add = () => h('button', { type: 'button', class: 'btn', onclick: () => dialogs.openAddText(this) }, 'Додати свій текст');
-    const box = (head: string, text: string, ...btns: HTMLElement[]) =>
-      h('div', { class: 'message-box' }, h('h2', {}, head), text ? h('p', {}, text) : null, btns.length ? h('div', { class: 'row-btns' }, ...btns) : null);
+    const box = (head: string, text: string, ...btns: HTMLElement[]) => {
+      this.tvContent = { kind: 'message', head, text: btns.length ? '' : text };
+      return h('div', { class: 'message-box' }, h('h2', {}, head), text ? h('p', {}, text) : null, btns.length ? h('div', { class: 'row-btns' }, ...btns) : null);
+    };
     switch (v) {
       case 'loading':
+        this.tvContent = { kind: 'loading' };
         return this.showMessage(h('div', { class: 'loading', role: 'status', 'aria-label': 'Шукаю текст' }, h('i'), h('i'), h('i')));
       case 'none':
         return this.showMessage(PREVIEW
@@ -491,6 +518,7 @@ export class App {
   async setOffset(ms: number): Promise<void> {
     this.offset = Math.max(-30_000, Math.min(30_000, Math.round(ms)));
     this.lyrics.update(this.lyricTime());
+    this.tv.beat();
     const t = this.active?.track;
     if (!t) return;
     const key = songKey(t.title, t.artists[0] ?? '');
@@ -514,41 +542,7 @@ export class App {
   }
 
   private applyStyle(): void {
-    const s = settings.value;
-    const st = document.documentElement.style;
-    const vars: Record<string, string | number> = {
-      'text-size': s.size, 'text-weight': s.weight, 'text-gap': s.spacing, 'line-height': s.lineHeight, tracking: `${s.tracking}em`,
-      'text-font': FONTS[s.font], 'text-case': s.caps ? 'uppercase' : 'none', 'text-width': s.textWidth, margins: s.margins,
-      lyric: s.color === 'white' ? '#fff' : s.color === 'own' ? s.colorOwn : 'var(--accent)',
-      glow: `${Math.round(s.glow * 16)}%`, shadow: s.shadow, move: s.motion,
-      dimmed: s.restColor === 'same' ? 'var(--lyric)' : s.restColor === 'own' ? s.restOwn : 'var(--accent)',
-      'cover-round': s.coverRound, 'cover-shadow': s.coverShadow, 'bar-h': `${s.barHeight}px`, 'bar-fill': s.barColor === 'cover' ? 'var(--accent)' : '#fff',
-      'cover-size': s.coverSize, 'meta-size': s.metaSize, ui: s.buttons, 'glass-k': s.glass,
-    };
-    for (const [k, v] of Object.entries(vars)) st.setProperty(`--${k}`, String(v));
-    const d = document.documentElement;
-    d.dataset.align = s.align;
-    d.dataset.place = s.textPlace === 'auto' ? s.align : s.textPlace;
-    d.classList.toggle('calm', s.calm);
-    d.classList.toggle('solid', s.solid);
-    const p = this.player.dataset;
-    p.side = s.side;
-    p.shape = s.shape;
-    p.meta = s.metaAlign;
-    p.btns = s.btnAlign;
-    p.v = s.vAlign;
-    p.ctl = s.ctl;
-    p.btn = s.btnStyle;
-    const has = this.player.classList;
-    has.toggle('stack', s.stack);
-    has.toggle('no-cover', !s.showCover);
-    has.toggle('no-meta', !s.showMeta);
-    has.toggle('no-album', !s.showAlbum);
-    has.toggle('no-buttons', !s.showButtons);
-    has.toggle('no-progress', !s.showProgress);
-    has.toggle('no-times', !s.showTimes);
-    has.toggle('no-dots', !s.dots);
-    if (s.font === 'own') void loadOwnFont();
+    paintLook(this.player, settings.value);
   }
 
   /** Вписує назви, лишає обкладинці стільки місця, скільки вільно, і каже рядкам, де кнопки. */
@@ -614,6 +608,8 @@ export class App {
 
   private async keepAwake(): Promise<void> {
     const want = settings.value.awake && !this.atHome && document.visibilityState === 'visible' && Boolean(this.active?.state().playing);
+    // Заблокований iPhone обриває «Повтор екрана», тож із телевізором не гаснемо й на паузі.
+    if (native) return void native.call('awake', { on: want || this.tv.connected }).catch(() => {});
     if (!want) {
       const old = this.wakeLock;
       this.wakeLock = null;
@@ -630,6 +626,7 @@ export class App {
 
   private showPlayer(): void {
     this.atHome = false;
+    this.tv.show();
     this.paper(false);
     this.home.hidden = true;
     this.player.hidden = false;
@@ -650,6 +647,7 @@ export class App {
     clearTimeout(this.idleTimer);
     document.title = 'Співник';
     void this.keepAwake();
+    this.tv.show();
     this.renderHome();
   }
 
@@ -702,7 +700,7 @@ export class App {
         row('Тексти', 'Додані й синхронізовані тобою', () => dialogs.openLibrary(this)),
         row('Приклад', 'Подивитися, як це виглядає', () => this.openDemo()),
       ),
-      !PREVIEW && isIos && !isStandalone() ? h('p', { class: 'home-tip' }, 'Щоб відкривати на весь екран: «Поділитися» → «На початковий екран».') : '',
+      !PREVIEW && !native && isIos && !isStandalone() ? h('p', { class: 'home-tip' }, 'Щоб відкривати на весь екран: «Поділитися» → «На початковий екран».') : '',
     );
     this.fitHome();
   }

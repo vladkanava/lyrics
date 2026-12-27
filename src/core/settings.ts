@@ -112,6 +112,8 @@ interface Flags {
   splitAll: boolean;
   /** Окремий для горизонтального лише фон. */
   splitBg: boolean;
+  /** Лише для телевізора: власний фон, а не такий, як на телефоні. */
+  tvBack: boolean;
 }
 interface Colors {
   colorOwn: string;
@@ -123,7 +125,7 @@ export type Settings = Choices & Numbers & Flags & Colors;
 export type Key = keyof Settings;
 
 /** Стосується пристрою та звичок, а не вигляду: у пресети не входить ніколи. */
-const DEVICE = ['latency', 'calm', 'solid', 'awake', 'swipe', 'tapSeek', 'split', 'splitAll', 'splitBg', 'lead'] as const satisfies readonly Key[];
+const DEVICE = ['latency', 'calm', 'solid', 'awake', 'swipe', 'tapSeek', 'split', 'splitAll', 'splitBg', 'tvBack', 'lead'] as const satisfies readonly Key[];
 /** У власні пресети входить, але готовий пресет без цих ключів їх не чіпає. */
 const HABIT = ['hideAfter', 'keepButtons', 'keepProgress', 'keepMeta', 'keepTools', 'timeLeft', 'buttons'] as const satisfies readonly Key[];
 /** Те, що може відрізнятися для вертикального й горизонтального положення. */
@@ -150,7 +152,7 @@ export function defaults(): Settings {
     color: 'white', colorOwn: '#ffd9a0', restColor: 'same', restOwn: '#9fb4c0', neighbors: 5, hidePast: false, dim: 0.45, blur: 1, grow: 0.05, glow: 1, shadow: 0, dots: true, motion: 1, lineAnim: 'spring', lead: 150,
     bgStyle: 'spin', bgOwn: '#1d3b4a', bgOwn2: '#7a3b5e', bgGrad: 'cover', bgAngle: 150, bgMove: true, bgSafe: true, bgSpeed: 1, bgBlur: 0.6, bgBrightness: 0.6, bgColors: 1, bgZoom: 1, bgVignette: 1, bgDir: 'cw', bgDim: 0, pivotX: 50, pivotY: 50, coverX: 50, coverY: 50,
     buttons: 1, glass: 0.4, hideAfter: 4, keepButtons: false, keepProgress: false, keepMeta: false, keepTools: false, swipe: 'mode', tapSeek: true, timeLeft: false, awake: true,
-    latency: 0, calm: false, solid: false, split: false, splitAll: false, splitBg: false,
+    latency: 0, calm: false, solid: false, split: false, splitAll: false, splitBg: false, tvBack: false,
   };
 }
 
@@ -200,6 +202,11 @@ export const PRESETS: Style[] = [
   { name: 'Галерея', look: { mode: 'cover', stack: true, coverSize: 1.2, coverRound: 0.3, coverShadow: 1.8, metaAlign: 'center', align: 'center', size: 0.85, neighbors: 1, lineAnim: 'fade', ctl: 'bottom', btnStyle: 'glass', bgBrightness: 0.5 } },
 ];
 
+/** Що на телевізорі налаштовують окремо від телефона. */
+export const TV_KEYS = [
+  'mode', 'size', 'align', 'side', 'textWidth', 'neighbors', 'spacing', 'showCover', 'showMeta', 'coverSize', 'metaSize', 'lead', 'tvBack',
+] as const satisfies readonly Key[];
+
 /** Готові фони: міняють лише фон, решта вигляду лишається. */
 export const BACKS: Style[] = [
   { name: 'Рівно по центру', look: {} },
@@ -214,7 +221,6 @@ export const BACKS: Style[] = [
 
 const KEY = 'spivnyk.settings';
 const OWN_BACKS = 'spivnyk.backs';
-const WIDE = 'spivnyk.settings.wide';
 const STYLES = 'spivnyk.styles';
 const MAX_STYLES = 60;
 type Listener = (s: Settings, changed: Key | null) => void;
@@ -239,16 +245,36 @@ export class SettingsStore {
   private wide: Partial<Settings>;
   private listeners = new Set<Listener>();
   private landscape = typeof matchMedia === 'undefined' ? null : matchMedia('(orientation: landscape)');
+  private frozen = false;
 
-  constructor() {
-    this.base = { ...defaults(), ...clean(read(KEY)) };
-    this.wide = pick(clean(read(WIDE)), visual);
+  /** Телефон і телевізор мають однаково влаштовані, але окремі сховища. */
+  constructor(private name = KEY) {
+    this.base = { ...defaults(), ...clean(read(name)) };
+    this.wide = pick(clean(read(`${name}.wide`)), visual);
     const saved = read(STYLES);
     this.styles = (Array.isArray(saved) ? saved : []).map(toStyle).filter((x) => x !== null).slice(0, MAX_STYLES);
     const backs = read(OWN_BACKS);
     this.backs = (Array.isArray(backs) ? backs : []).map(toStyle).filter((x) => x !== null).slice(0, MAX_STYLES);
     this.value = this.merge();
     this.landscape?.addEventListener('change', () => (this.base.split || this.base.splitBg) && this.refresh(null));
+  }
+
+  /** Екран телевізора лише показує чужі налаштування й нічого не записує. */
+  freeze(): void {
+    this.frozen = true;
+  }
+
+  mirror(look: Settings): void {
+    const changed = (Object.keys(look) as Key[]).filter((k) => look[k] !== this.value[k]);
+    if (!changed.length) return;
+    this.base = { ...look, split: false, splitAll: false, splitBg: false };
+    this.wide = {};
+    this.refresh(changed.length === 1 ? changed[0] : null);
+  }
+
+  /** Вигляд для горизонтального екрана, хоч би як зараз тримали телефон. */
+  get flat(): Settings {
+    return { ...this.base, ...pick(this.wide, (k) => this.apart(k)) };
   }
 
   get isWide(): boolean {
@@ -381,13 +407,13 @@ export class SettingsStore {
   }
 
   /** Зберігає теперішній фон; повертає назву або null. */
-  addBack(name: string): string | null {
+  addBack(name: string, look: Partial<Settings> = this.value): string | null {
     if (this.backs.length >= MAX_STYLES) return null;
     const base = tidy(name) || 'Мій фон';
     const taken = (n: string) => [...BACKS, ...this.backs].some((s) => s.name.toLocaleLowerCase('uk') === n.toLocaleLowerCase('uk'));
     let n = base;
     for (let i = 2; taken(n); i++) n = `${base.slice(0, 36)} ${i}`;
-    return this.keepBacks([...this.backs, { name: n, look: pick(this.value, backdrop) }]) ? n : null;
+    return this.keepBacks([...this.backs, { name: n, look: pick(look, backdrop) }]) ? n : null;
   }
 
   removeBack(name: string): boolean {
@@ -442,8 +468,9 @@ export class SettingsStore {
   }
 
   private save(): void {
-    this.store(KEY, this.base);
-    this.store(WIDE, this.wide);
+    if (this.frozen) return;
+    this.store(this.name, this.base);
+    this.store(`${this.name}.wide`, this.wide);
   }
 
   private store(key: string, v: unknown): boolean {
@@ -522,3 +549,14 @@ export function decodeStyle(code: string): Style | null {
 }
 
 export const settings = new SettingsStore();
+/** Налаштування телевізора; діють лише TV_KEYS і, якщо ввімкнено власний фон, BACK. */
+export const tv = new SettingsStore('spivnyk.tv');
+
+/** Повний вигляд телевізора: своє — зі сховища телевізора, решта (шрифт, кольори, рух) — як на телефоні. */
+export function tvLook(phone = settings, screen = tv): Settings {
+  const own = screen.value;
+  return {
+    ...phone.flat, ...pick(own, has(TV_KEYS)), ...(own.tvBack ? pick(own, backdrop) : {}),
+    split: false, splitAll: false, splitBg: false, showAlbum: true, vAlign: 'center', stack: false, ctl: 'bottom', textPlace: 'auto', margins: 1, anchor: 0.45,
+  };
+}

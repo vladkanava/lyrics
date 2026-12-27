@@ -6,3 +6,8 @@ shots
 *.local
 .claude
 dist-preview
+ios/web
+ios/*.xcodeproj
+ios/Resources/Info.plist
+*.xcarchive
+*.xcresult

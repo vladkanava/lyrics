@@ -8,6 +8,7 @@
     "check": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
     "build:preview": "vite build --mode preview --base ./ --outDir dist-preview",
+    "build:ios": "tsc --noEmit && vite build --base / --outDir ios/web --emptyOutDir",
     "preview": "vite preview --host 127.0.0.1",
     "test": "vitest run",
     "e2e": "playwright test"

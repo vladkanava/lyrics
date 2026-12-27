@@ -1,0 +1,74 @@
+# Збірка й перевірка iOS-застосунку на симуляторі. Нічого не підписує й нікуди не завантажує.
+name: iOS
+on:
+  push:
+    branches: [ios-airplay, main]
+    paths: ['ios/**', 'src/**', 'index.html', 'package*.json', 'vite.config.ts', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [small, large]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npm run build:ios
+      - run: brew install xcodegen
+      - run: cd ios && xcodegen
+      - name: Симулятор
+        id: sim
+        run: |
+          python3 ios/scripts/pick-simulator.py ${{ matrix.size }} | tee -a "$GITHUB_OUTPUT"
+      - run: xcrun simctl boot ${{ steps.sim.outputs.udid }}; xcrun simctl bootstatus ${{ steps.sim.outputs.udid }} -b
+      - name: Тести
+        env: { TEST_RUNNER_SOAK_MINUTES: "${{ matrix.size == 'large' && '5' || '' }}" }
+        run: |
+          set -o pipefail
+          ios/scripts/soak.sh > soak.txt 2>&1 &
+          xcodebuild test -project ios/Spivnyk.xcodeproj -scheme Spivnyk -destination id=${{ steps.sim.outputs.udid }} \
+            -derivedDataPath build -resultBundlePath result.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log \
+            | grep -E "error:|warning: .*Sources|Test Case|СЕРЕДОВИЩЕ|СЕРВЕРИ|ЗБІГ|Не дочекалися|\*\* |failed" || (tail -60 build.log; exit 1)
+      - name: Зовнішній екран
+        if: always()
+        continue-on-error: true
+        run: ios/scripts/external-display.sh ${{ steps.sim.outputs.udid }}
+      - if: always()
+        run: |
+          mkdir -p out && cp soak.txt external*.png external*.txt out/ 2>/dev/null || true
+          xcrun xcresulttool export attachments --path result.xcresult --output-path out/shots || true
+          tail -40 soak.txt || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "ios-${{ matrix.size }}", path: out }
+
+  release:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npm run build:ios
+      - run: brew install xcodegen
+      - run: cd ios && xcodegen
+      - name: Релізна збірка для пристрою без підпису
+        run: |
+          set -o pipefail
+          xcodebuild archive -project ios/Spivnyk.xcodeproj -scheme Spivnyk -destination 'generic/platform=iOS' \
+            -archivePath Spivnyk.xcarchive CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "error:|\*\* " || (tail -60 build.log; exit 1)
+      - run: ios/scripts/check-release.sh Spivnyk.xcarchive
+      - uses: actions/upload-artifact@v4
+        with: { name: ios-release-unsigned, path: Spivnyk.xcarchive }

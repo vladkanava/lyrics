@@ -1,18 +1,19 @@
 import type { App } from '../app';
 import { db } from '../core/db';
 import {
-  BACK, BACKS, decodeStyle, defaults, encodeStyle, PRESETS, PREVIEW, RANGES, settings, stylesFromFile, stylesToFile, type Font, type Key, type Settings, type Style,
+  BACK, BACKS, decodeStyle, defaults, encodeStyle, PRESETS, PREVIEW, RANGES, settings, stylesFromFile, stylesToFile, TV_KEYS, tv, type Font, type Key, type Settings, type SettingsStore, type Style,
 } from '../core/settings';
+import { copyText, native } from '../ios/native';
 import { isSignedIn } from '../sources/spotify-auth';
 import { openSpotify } from './dialogs';
-import { h, icon, iconButton, pickFiles, saveFile } from './dom';
+import { h, icon, iconButton, isIos, pickFiles, saveFile } from './dom';
 import { soften } from './fit';
 import { FONTS, hasRounded, loadOwnFont, saveOwnFont } from './font';
 import { action, confirmInline, group, note, Panel, segments, slider, toast, toggle } from './panels';
 
-type Tab = 'styles' | 'layout' | 'cover' | 'text' | 'lines' | 'back' | 'control' | 'more';
+type Tab = 'tv' | 'styles' | 'layout' | 'cover' | 'text' | 'lines' | 'back' | 'control' | 'more';
 const TABS: [Tab, string][] = [
-  ['styles', 'Пресети'], ['text', 'Текст'], ['lines', 'Рядки'], ['back', 'Фон'], ['cover', 'Обкладинка'], ['control', 'Кнопки'], ['layout', 'Екран'], ['more', 'Інше'],
+  ['styles', 'Пресети'], ['text', 'Текст'], ['lines', 'Рядки'], ['back', 'Фон'], ['cover', 'Обкладинка'], ['control', 'Кнопки'], ['layout', 'Екран'], ['tv', 'Телевізор'], ['more', 'Інше'],
 ];
 /** Що повертає до типового кнопка внизу вкладки. */
 const OF_TAB: Partial<Record<Tab, Key[]>> = {
@@ -21,6 +22,7 @@ const OF_TAB: Partial<Record<Tab, Key[]>> = {
   text: ['align', 'font', 'size', 'weight', 'lineHeight', 'tracking', 'caps', 'color', 'colorOwn', 'restColor', 'restOwn', 'glow', 'shadow'],
   lines: ['neighbors', 'hidePast', 'spacing', 'dim', 'blur', 'grow', 'dots', 'lineAnim', 'motion', 'lead'],
   back: [...BACK],
+  tv: [...TV_KEYS, ...BACK],
   control: ['showButtons', 'showPlay', 'showSkip', 'showProgress', 'showTimes', 'showTextBtn', 'showModeBtn', 'showFullBtn', 'ctl', 'btnAlign', 'btnStyle', 'buttons', 'barHeight', 'barColor', 'timeLeft', 'hideAfter', 'keepButtons', 'keepProgress', 'keepMeta', 'keepTools'],
 };
 
@@ -39,21 +41,35 @@ export function openSettings(app: App): void {
 
   // ---------- цеглинки ----------
 
-  const num = (key: Numeric, label: string, format: (v: number) => string = percent) => {
-    const [min, max, step] = RANGES[key];
-    return slider(label, { min, max, step, value: settings.value[key], format, input: (v) => settings.set(key, v) });
+  /** Чиї налаштування зараз міняють цеглинки: телефона чи телевізора. */
+  let set: SettingsStore = settings;
+  const using = <T>(store: SettingsStore, make: () => T): T => {
+    const before = set;
+    set = store;
+    try {
+      return make();
+    } finally {
+      set = before;
+    }
   };
-  const flag = (key: Flag, label: string) => toggle(label, settings.value[key], (v) => settings.set(key, v));
-  const choice = <K extends Choice>(key: K, label: string, options: [Settings[K] & string, string][]) =>
-    segments(label, options, settings.value[key] as Settings[K] & string, (v) => settings.set(key, v));
+  const num = (key: Numeric, label: string, format: (v: number) => string = percent) => {
+    const to = set;
+    const [min, max, step] = RANGES[key];
+    return slider(label, { min, max, step, value: to.value[key], format, input: (v) => to.set(key, v) });
+  };
+  const flag = (key: Flag, label: string, to = set) => toggle(label, to.value[key], (v) => to.set(key, v));
+  const choice = <K extends Choice>(key: K, label: string, options: [Settings[K] & string, string][], to = set) =>
+    segments(label, options, to.value[key] as Settings[K] & string, (v) => to.set(key, v));
   const color = (key: 'colorOwn' | 'restOwn' | 'bgOwn' | 'bgOwn2', label: string) => {
-    const input = h('input', { type: 'color', value: settings.value[key], 'aria-label': label });
-    input.addEventListener('input', () => settings.set(key, input.value));
+    const to = set;
+    const input = h('input', { type: 'color', value: to.value[key], 'aria-label': label });
+    input.addEventListener('input', () => to.set(key, input.value));
     return h('label', { class: 'field color' }, h('span', {}, label), input);
   };
   /** Показує рядок, лише коли він на щось впливає. */
   const when = (test: (s: Settings) => boolean, el: HTMLElement) => {
-    const check = () => (el.hidden = !test(settings.value));
+    const to = set;
+    const check = () => (el.hidden = !test(to.value));
     checks.push(check);
     check();
     return el;
@@ -73,17 +89,18 @@ export function openSettings(app: App): void {
 
   /** Дев'ять готових точок і своя: перетягування по мініатюрі екрана та два повзунки. */
   const spot = (label: string, kx: 'pivotX' | 'coverX', ky: 'pivotY' | 'coverY') => {
+    const to = set;
     const NAMES = [['Лівий верхній кут', 'Верхній край', 'Правий верхній кут'], ['Лівий край', 'Центр', 'Правий край'], ['Лівий нижній кут', 'Нижній край', 'Правий нижній кут']];
     const handle = h('i', { class: 'spot-handle' });
     const says = h('output', {});
     const dots = NAMES.flatMap((row, y) => row.map((name, x) =>
       h('button', { type: 'button', role: 'radio', 'aria-label': name, onclick: () => !dragged && put(x * 50, y * 50) }, h('i', {}))));
-    const pad = h('div', { class: 'spot-pad', role: 'radiogroup', 'aria-label': label, style: `--ratio:${innerWidth / innerHeight}` }, ...dots, handle);
+    const pad = h('div', { class: 'spot-pad', role: 'radiogroup', 'aria-label': label, style: `--ratio:${to === tv ? 16 / 9 : innerWidth / innerHeight}` }, ...dots, handle);
     const sx = num(kx, `${label}: X`, (v) => `${v} %`);
     const sy = num(ky, `${label}: Y`, (v) => `${v} %`);
     let dragged = false;
     const paint = () => {
-      const [x, y] = [settings.value[kx], settings.value[ky]];
+      const [x, y] = [to.value[kx], to.value[ky]];
       handle.style.left = `${x}%`;
       handle.style.top = `${y}%`;
       const at = x % 50 || y % 50 ? null : NAMES[y / 50][x / 50];
@@ -92,9 +109,9 @@ export function openSettings(app: App): void {
     };
     const put = (x: number, y: number) => {
       const edge = (v: number) => Math.min(100, Math.max(0, Math.round(v)));
-      settings.set(kx, edge(x));
-      settings.set(ky, edge(y));
-      for (const [el, v] of [[sx, settings.value[kx]], [sy, settings.value[ky]]] as const) {
+      to.set(kx, edge(x));
+      to.set(ky, edge(y));
+      for (const [el, v] of [[sx, to.value[kx]], [sy, to.value[ky]]] as const) {
         const input = el.querySelector('input')!;
         input.value = String(v);
         input.dispatchEvent(new Event('input'));
@@ -123,20 +140,25 @@ export function openSettings(app: App): void {
     return h('div', { class: 'spot' }, h('div', { class: 'field' }, h('span', {}, label), says), pad, sx, sy);
   };
 
-  const backTile = (s: Style) => h('button', { type: 'button', class: 'back-tile', 'aria-pressed': String(settings.isBackNow(s.look)), onclick: () => settings.applyBack(s.look) }, soften(s.name));
+  const backTile = (s: Style) => {
+    const to = set;
+    return h('button', { type: 'button', class: 'back-tile', 'aria-pressed': String(to.isBackNow(s.look)), onclick: () => to.applyBack(s.look) }, soften(s.name));
+  };
   const ownBack = (s: Style): HTMLElement => {
+    const to = set;
     const del = iconButton('trash', `Видалити фон «${s.name}»`, () => {
       if (!settings.removeBack(s.name)) return toast('Не вдалося зберегти на пристрої.');
       toast(`Фон «${s.name}» видалено.`);
       draw();
     });
     return h('div', { class: 'own-style' },
-      h('button', { type: 'button', class: 'field nav', 'aria-pressed': String(settings.isBackNow(s.look)), onclick: () => settings.applyBack(s.look) }, h('span', {}, soften(s.name))), del);
+      h('button', { type: 'button', class: 'field nav', 'aria-pressed': String(to.isBackNow(s.look)), onclick: () => to.applyBack(s.look) }, h('span', {}, soften(s.name))), del);
   };
   const backName = (): HTMLElement => {
+    const to = set;
     const name = h('input', { type: 'text', placeholder: 'Назва фону', 'aria-label': 'Назва фону', maxlength: 40, autocomplete: 'off', enterkeyhint: 'done' });
     const save = () => {
-      const n = settings.addBack(name.value);
+      const n = settings.addBack(name.value, to.value);
       if (!n) return toast('Не вдалося зберегти на пристрої. Можливо, закінчилося місце.');
       toast(`Фон «${n}» збережено.`);
       draw();
@@ -144,6 +166,90 @@ export function openSettings(app: App): void {
     name.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
     return h('div', { class: 'field line' }, name, action('Зберегти', save, 'small'));
   };
+
+  const backPage = () => {
+    const live = (s: Settings) => s.bgStyle === 'flow' || s.bgStyle === 'spin';
+    const own = (s: Settings) => s.bgStyle === 'own' || (s.bgStyle === 'grad' && s.bgGrad === 'own');
+    const seen = (s: Settings) => s.bgStyle !== 'black';
+    return [
+      h('div', { class: 'tiles backs' }, ...BACKS.map(backTile)),
+      group('Мої фони', ...settings.backs.map(ownBack), backName()),
+      set === tv ? '' : group('Вертикально й горизонтально',
+        when((s) => !(s.split && s.splitAll), flag('splitBg', 'Окремий фон для горизонтального')),
+        when((s) => s.splitBg || (s.split && s.splitAll), note(`Зараз змінюєш фон для ${turned.matches ? 'горизонтального' : 'вертикального'} положення. Поверни екран, щоб налаштувати другий.`)),
+      ),
+      group('Вид',
+        choice('bgStyle', 'Вид фону', [['spin', 'Обкладинка'], ['flow', 'Плями'], ['grad', 'Градієнт'], ['color', 'Один колір'], ['own', 'Свій колір'], ['black', 'Чорний']]),
+        when((s) => s.bgStyle === 'grad', choice('bgGrad', 'Кольори градієнта', [['cover', 'З обкладинки'], ['own', 'Свої']])),
+        when(own, color('bgOwn', 'Перший колір')),
+        when((s) => s.bgStyle === 'grad' && s.bgGrad === 'own', color('bgOwn2', 'Другий колір')),
+        when((s) => s.bgStyle === 'grad', num('bgAngle', 'Напрямок', (v) => `${v}°`)),
+      ),
+      when(live, group('Обертання',
+        flag('bgMove', 'Обертання'),
+        when((s) => s.bgMove, num('bgSpeed', 'Швидкість обертання', (v) => (v ? percent(v) : 'Стоїть'))),
+        when((s) => s.bgMove, choice('bgDir', 'Напрямок обертання', [['cw', 'За годинником'], ['ccw', 'Проти']])),
+        calmly() ? note('Обертання зараз вимкнено, бо ввімкнено «Зменшення руху» в iPhone або «Менше руху» на вкладці «Екран».') : null,
+        when((s) => s.bgMove, spot('Центр обертання', 'pivotX', 'pivotY')),
+      )),
+      when(live, group('Обкладинка на фоні',
+        spot('Розташування обкладинки', 'coverX', 'coverY'),
+        num('bgZoom', 'Масштаб'),
+        num('bgBlur', 'Розмиття'),
+        note('Обкладинка сама збільшується рівно настільки, щоб за будь-якого кута закривати весь екран.'),
+      )),
+      when(seen, group('Світло й колір',
+        num('bgBrightness', 'Яскравість'),
+        num('bgColors', 'Насиченість'),
+        num('bgDim', 'Затемнення'),
+        num('bgVignette', 'Затемнення країв'),
+        flag('bgSafe', 'Притишувати світлий фон'),
+      )),
+      when(seen, note('Притишування тримає текст читабельним на білих обкладинках. Вимкни, якщо вибрав темний текст.')),
+    ];
+  };
+
+  // ---------- телевізор ----------
+
+  const tvPage = () => using(tv, () => {
+    const cover = (s: Settings) => s.mode === 'cover';
+    return [
+      group('', h('div', { class: 'field' }, h('span', {}, 'Телевізор'), h('b', {}, app.tv.connected ? 'Підключено' : 'Не підключено'))),
+      ...(app.tv.connected ? [] : howTo()),
+      group('Текст на телевізорі',
+        num('size', 'Розмір тексту'),
+        choice('align', 'Вирівнювання', SIDES),
+        num('textWidth', 'Ширина тексту'),
+        num('neighbors', 'Сусідніх рядків видно', String),
+        num('spacing', 'Відстань між рядками'),
+        num('lead', 'Показувати рядок раніше', (v) => `${v} мс`),
+      ),
+      note('AirPlay показує картинку із запізненням. Якщо рядки на телевізорі відстають від співу, збільш «Показувати рядок раніше».'),
+      group('Макет',
+        choice('mode', 'Що видно', [['cover', 'Обкладинка й текст'], ['text', 'Лише текст']]),
+        when(cover, choice('side', 'Де обкладинка', [['start', 'Ліворуч'], ['end', 'Праворуч']])),
+        when(cover, flag('showCover', 'Показувати обкладинку')),
+        when((s) => cover(s) && s.showCover, num('coverSize', 'Розмір обкладинки')),
+        when(cover, flag('showMeta', 'Показувати назву')),
+        when((s) => cover(s) && s.showMeta, num('metaSize', 'Розмір назви')),
+      ),
+      group('Фон на телевізорі', flag('tvBack', 'Свій фон для телевізора')),
+      ...(tv.value.tvBack ? backPage() : [note('Зараз фон такий самий, як на телефоні в горизонтальному положенні.')]),
+    ];
+  });
+  /** iOS не дозволяє застосунку самому почати «Повтор екрана», тож пояснюємо, де він. */
+  const howTo = () => native || isIos
+    ? [
+        group('Як підключити', h('ol', { class: 'steps' },
+          h('li', {}, 'Під’єднай iPhone і телевізор до однієї мережі Wi-Fi.'),
+          h('li', {}, 'Проведи пальцем від правого верхнього кута екрана вниз: відкриється Центр керування.'),
+          h('li', {}, 'Натисни ', h('b', {}, '«Повтор екрана»'), ' (два прямокутники) і вибери телевізор або Apple TV.'),
+          native ? h('li', {}, 'Повернися сюди: на телевізорі буде лірика без кнопок, а керування лишиться на iPhone.') : null)),
+        note(native ? 'Почати трансляцію прямо із застосунку iOS не дозволяє. Не блокуй iPhone, поки дивишся на телевізорі: трансляція зупиниться.'
+          : 'У вебверсії телевізор повторює весь екран iPhone разом із кнопками. Окрема картинка для телевізора є лише в iOS-застосунку.'),
+      ]
+    : [group('', h('div', { class: 'field btns' }, action('Відкрити екран телевізора', () => void window.open(`${location.pathname}?tv=1`, 'spivnyk-tv', 'popup,width=1280,height=720')))),
+        note('Відкриється вікно без кнопок: перетягни його на другий екран.')];
 
   const pages: Record<Tab, () => (Node | string)[]> = {
     styles: () => stylesPage(),
@@ -235,47 +341,8 @@ export function openSettings(app: App): void {
         num('lead', 'Показувати рядок раніше', (v) => `${v} мс`),
       ),
     ],
-    back: () => {
-      const live = (s: Settings) => s.bgStyle === 'flow' || s.bgStyle === 'spin';
-      const own = (s: Settings) => s.bgStyle === 'own' || (s.bgStyle === 'grad' && s.bgGrad === 'own');
-      const seen = (s: Settings) => s.bgStyle !== 'black';
-      return [
-        h('div', { class: 'tiles backs' }, ...BACKS.map(backTile)),
-        group('Мої фони', ...settings.backs.map(ownBack), backName()),
-        group('Вертикально й горизонтально',
-          when((s) => !(s.split && s.splitAll), flag('splitBg', 'Окремий фон для горизонтального')),
-          when((s) => s.splitBg || (s.split && s.splitAll), note(`Зараз змінюєш фон для ${turned.matches ? 'горизонтального' : 'вертикального'} положення. Поверни екран, щоб налаштувати другий.`)),
-        ),
-        group('Вид',
-          choice('bgStyle', 'Вид фону', [['spin', 'Обкладинка'], ['flow', 'Плями'], ['grad', 'Градієнт'], ['color', 'Один колір'], ['own', 'Свій колір'], ['black', 'Чорний']]),
-          when((s) => s.bgStyle === 'grad', choice('bgGrad', 'Кольори градієнта', [['cover', 'З обкладинки'], ['own', 'Свої']])),
-          when(own, color('bgOwn', 'Перший колір')),
-          when((s) => s.bgStyle === 'grad' && s.bgGrad === 'own', color('bgOwn2', 'Другий колір')),
-          when((s) => s.bgStyle === 'grad', num('bgAngle', 'Напрямок', (v) => `${v}°`)),
-        ),
-        when(live, group('Обертання',
-          flag('bgMove', 'Обертання'),
-          when((s) => s.bgMove, num('bgSpeed', 'Швидкість обертання', (v) => (v ? percent(v) : 'Стоїть'))),
-          when((s) => s.bgMove, choice('bgDir', 'Напрямок обертання', [['cw', 'За годинником'], ['ccw', 'Проти']])),
-          calmly() ? note('Обертання зараз вимкнено, бо ввімкнено «Зменшення руху» в iPhone або «Менше руху» на вкладці «Екран».') : null,
-          when((s) => s.bgMove, spot('Центр обертання', 'pivotX', 'pivotY')),
-        )),
-        when(live, group('Обкладинка на фоні',
-          spot('Розташування обкладинки', 'coverX', 'coverY'),
-          num('bgZoom', 'Масштаб'),
-          num('bgBlur', 'Розмиття'),
-          note('Обкладинка сама збільшується рівно настільки, щоб за будь-якого кута закривати весь екран.'),
-        )),
-        when(seen, group('Світло й колір',
-          num('bgBrightness', 'Яскравість'),
-          num('bgColors', 'Насиченість'),
-          num('bgDim', 'Затемнення'),
-          num('bgVignette', 'Затемнення країв'),
-          flag('bgSafe', 'Притишувати світлий фон'),
-        )),
-        when(seen, note('Притишування тримає текст читабельним на білих обкладинках. Вимкни, якщо вибрав темний текст.')),
-      ];
-    },
+    back: backPage,
+    tv: tvPage,
     control: () => [
       which(),
       group('Що показувати',
@@ -405,7 +472,7 @@ export function openSettings(app: App): void {
       draw();
     });
     const code = action('Копіювати код', () =>
-      void navigator.clipboard.writeText(encodeStyle(s)).then(() => toast('Код скопійовано. Надішли його або встав на іншому пристрої.'), () => toast('Не вдалося скопіювати.')));
+      void copyText(encodeStyle(s)).then(() => toast('Код скопійовано. Надішли його або встав на іншому пристрої.'), () => toast('Не вдалося скопіювати.')));
     const del = action('Видалити', () => confirmInline(del, 'Точно видалити?', () => {
       if (!settings.removeStyle(s.name)) return failed();
       opened = '';
@@ -481,10 +548,11 @@ export function openSettings(app: App): void {
     checks = [];
     const keys = OF_TAB[lastTab];
     p.body.replaceChildren(...pages[lastTab]());
-    const back = settings.undo ? action('Повернути, як було', () => settings.back()) : null;
+    const store = lastTab === 'tv' ? tv : settings;
+    const back = store.undo ? action('Повернути, як було', () => store.back()) : null;
     if (lastTab === 'styles' && back) p.body.querySelector('.tiles')!.after(h('div', { class: 'row-btns' }, back));
     else if (keys || back) {
-      p.body.append(h('div', { class: 'row-btns' }, keys ? action('Скинути розділ', () => { settings.reset(keys); toast('Розділ скинуто.'); }) : null, back));
+      p.body.append(h('div', { class: 'row-btns' }, keys ? action('Скинути розділ', () => { store.reset(keys); toast('Розділ скинуто.'); }) : null, back));
     }
     p.body.setAttribute('aria-labelledby', `tab-${lastTab}`);
     p.body.scrollTop = at;
@@ -509,6 +577,10 @@ export function openSettings(app: App): void {
     const bottom = p.dialog.offsetWidth > innerWidth * 0.7;
     app.previewAbove(bottom ? p.dialog.offsetTop : null);
   };
+  const offTv = tv.on((_, key) => {
+    if (key === null || key === 'tvBack') draw();
+    else checks.forEach((c) => c());
+  });
   const off = settings.on((_, key) => {
     if (key === null) draw();
     else checks.forEach((c) => c());
@@ -519,6 +591,7 @@ export function openSettings(app: App): void {
   turned.addEventListener('change', turn);
   p.onClose = () => {
     off();
+    offTv();
     turned.removeEventListener('change', turn);
     app.previewAbove(null);
   };

@@ -1,5 +1,7 @@
 /** Вхід у Spotify: OAuth Authorization Code з PKCE, без секрету й без сервера. */
 
+import { native, NATIVE_REDIRECT } from '../ios/native';
+
 const AUTHORIZE = 'https://accounts.spotify.com/authorize';
 const TOKEN = 'https://accounts.spotify.com/api/token';
 const SCOPES = 'user-read-playback-state user-read-currently-playing user-modify-playback-state';
@@ -14,7 +16,7 @@ interface Tokens {
 /** Помилка, після якої треба увійти знову. */
 export class AuthError extends Error {}
 
-export const redirectUri = () => new URL(import.meta.env.BASE_URL, location.origin).href;
+export const redirectUri = () => (native ? NATIVE_REDIRECT : new URL(import.meta.env.BASE_URL, location.origin).href);
 
 const read = (k: string): string => {
   try {
@@ -32,7 +34,9 @@ const write = (k: string, v: string | null) => {
   }
 };
 
-export const getClientId = () => read(K.client);
+/** Client ID не секрет: він видимий у кожній адресі входу. Збірка для iOS може мати його одразу. */
+const BUILT_IN = (import.meta.env.VITE_SPOTIFY_CLIENT_ID as string | undefined) ?? '';
+export const getClientId = () => read(K.client) || BUILT_IN;
 export const setClientId = (id: string) => write(K.client, id.trim() || null);
 export const looksLikeClientId = (id: string) => /^[0-9a-f]{32}$/i.test(id.trim());
 
@@ -54,19 +58,24 @@ export const signOut = () => {
 const b64url = (b: Uint8Array) =>
   btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
-export async function signIn(): Promise<void> {
+/** У браузері веде на сторінку Spotify; в iOS-застосунку відкриває системне вікно й повертає результат. */
+export async function signIn(): Promise<ReturnResult | void> {
   const client = getClientId();
   if (!looksLikeClientId(client)) throw new AuthError('Спершу введи Client ID: це 32 символи з панелі Spotify.');
   const verifier = b64url(crypto.getRandomValues(new Uint8Array(64)));
   const state = b64url(crypto.getRandomValues(new Uint8Array(12)));
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
   write(K.pending, JSON.stringify({ verifier, state }));
-  location.assign(
-    `${AUTHORIZE}?${new URLSearchParams({
-      client_id: client, response_type: 'code', redirect_uri: redirectUri(), scope: SCOPES, state,
-      code_challenge_method: 'S256', code_challenge: b64url(new Uint8Array(digest)),
-    })}`,
-  );
+  const url = `${AUTHORIZE}?${new URLSearchParams({
+    client_id: client, response_type: 'code', redirect_uri: redirectUri(), scope: SCOPES, state,
+    code_challenge_method: 'S256', code_challenge: b64url(new Uint8Array(digest)),
+  })}`;
+  if (!native) return location.assign(url);
+  const back = await native.call('auth', { url }).catch((e: unknown) => {
+    write(K.pending, null);
+    throw new AuthError(String((e as Error)?.message ?? e).includes('cancel') ? 'Вхід у Spotify скасовано.' : 'Не вдалося відкрити вхід у Spotify. Перевір інтернет і спробуй ще раз.');
+  });
+  return handleReturn(back);
 }
 
 export type ReturnResult = { kind: 'none' } | { kind: 'ok' } | { kind: 'error'; message: string } | { kind: 'elsewhere'; link: string };
@@ -105,8 +114,14 @@ export async function handleReturn(href = location.href): Promise<ReturnResult> 
   }
 }
 
+async function post(body: URLSearchParams): Promise<Response> {
+  if (!native) return fetch(TOKEN, { method: 'POST', body, signal: AbortSignal.timeout(15_000) });
+  const { status, text } = await native.call('token', { body: body.toString() });
+  return new Response(text, { status });
+}
+
 async function exchange(body: Record<string, string>): Promise<Tokens> {
-  const res = await fetch(TOKEN, { method: 'POST', body: new URLSearchParams(body), signal: AbortSignal.timeout(15_000) });
+  const res = await post(new URLSearchParams(body));
   const data = (await res.json().catch(() => ({}))) as {
     access_token?: string; refresh_token?: string; expires_in?: number; error?: string; error_description?: string;
   };

@@ -697,3 +697,16 @@ details > * + * { margin-top: 10px; }
 .tiles.backs { grid-template-columns: 1fr 1fr; gap: 8px; }
 .back-tile { min-height: 48px; padding: 8px 12px; border-radius: 16px; background: rgb(255 255 255 / 0.1); font-size: 15px; font-weight: 550; text-align: center; }
 .back-tile[aria-pressed='true'] { background: rgb(255 255 255 / 0.28); box-shadow: inset 0 0 0 2px #fff; }
+
+/* ---------- екран телевізора ---------- */
+
+.tv-screen, .tv-screen * { cursor: none !important; }
+.tv .lyrics { pointer-events: none; }
+.tv [data-mode='text'].player::after, .tv [data-mode='text'] :is(.cover, .meta) { display: none; }
+.tv .player { --pad: calc(5vw * var(--margins)); }
+.tv [data-mode='cover'].player { --side: max(110px, min(min(34vw, 66vh) * var(--cover-size), 100vh - var(--rest), 46vw)); }
+.tv .waiting :is(.cover, .meta) { visibility: hidden; }
+.tv .waiting .stage { grid-area: 1 / 1 / -1 / -1; margin: 0; }
+.tv .message-box { max-width: 60vw; gap: 2vh; }
+.tv .message-box h2 { font-size: clamp(34px, 5.4vh, 84px); }
+.tv .message-box p { font-size: clamp(20px, 2.9vh, 44px); max-width: 26em; }
