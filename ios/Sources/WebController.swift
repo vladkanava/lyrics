@@ -87,8 +87,10 @@ final class PhoneController: WebController {
         #if DEBUG
         // Для перевірки зовнішнього екрана з консолі: одразу відкриває «Приклад».
         if ProcessInfo.processInfo.arguments.contains("-demo") {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
-                self.web.evaluateJavaScript("[...document.querySelectorAll('.poster button')].find(b => b.textContent.includes('Приклад')).click()")
+            Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { timer in
+                self.web.evaluateJavaScript("(b => b ? (b.click(), true) : false)([...document.querySelectorAll('.poster button')].find(b => b.textContent.includes('Приклад')))") { done, _ in
+                    if done as? Bool == true { timer.invalidate() }
+                }
             }
         }
         #endif
