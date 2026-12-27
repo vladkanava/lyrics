@@ -1,4 +1,5 @@
 import './styles/app.css';
+import { App } from './app';
 import { PREVIEW } from './core/settings';
 import { keepBackup, restore } from './ios/backup';
 import { native } from './ios/native';
@@ -9,20 +10,22 @@ import { toast } from './ui/panels';
 const onTv = new URLSearchParams(location.search).has('tv');
 
 if (onTv) void import('./tv/screen').then(({ TvScreen }) => Object.assign(window, { spivnykTv: new TvScreen() }));
+else if (native) void startShell();
 else void startPhone();
 
-async function startPhone(): Promise<void> {
-  if (native) {
-    // Копію читаємо до запуску: інакше застосунок устигне взяти типові налаштування.
-    try {
-      const text = await native.call('restore', {});
-      if (text && (await restore(text))) return location.reload();
-    } catch (e) {
-      console.warn('Копію не прочитано', e);
-    }
-    void keepBackup();
+/** В iOS-застосунку спершу дивимося, чи не треба повернути дані з копії. */
+async function startShell(): Promise<void> {
+  try {
+    const text = await native!.call('restore', {});
+    if (text && (await restore(text))) return location.reload();
+  } catch (e) {
+    console.warn('Копію не прочитано', e);
   }
-  const { App } = await import('./app');
+  void keepBackup();
+  void startPhone();
+}
+
+async function startPhone(): Promise<void> {
   const app = new App();
   const r = await handleReturn();
   if (r.kind === 'ok') {

@@ -22,7 +22,10 @@ final class ShellTests: XCTestCase {
     }
 
     override func setUp() async throws {
-        try await until("сторінка iPhone") { Stage.shared.phone != nil && (try await self.js("return !!document.querySelector('.poster, .player')")) as? Bool == true }
+        try await until("сторінка iPhone") {
+            guard Stage.shared.phone != nil else { return false }
+            return (try await self.js("return !!document.querySelector('.poster, .player')")) as? Bool == true
+        }
         try await js("localStorage.clear(); location.reload()")
         try await Task.sleep(nanoseconds: 800_000_000)
         try await until("головна") { (try await self.js("return !!document.querySelector('.poster')")) as? Bool == true }

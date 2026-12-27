@@ -31,7 +31,7 @@ const CASES = {
   'text-plain': play({ mode: 'text' }, SONGS.plain, '.plain'),
   'cover-none': play({ mode: 'cover' }, SONGS.none, '.message-box'),
   'text-none': play({ mode: 'text' }, SONGS.none, '.message-box'),
-  ...Object.fromEntries(Array.from({ length: Number(process.env.TABS ?? 8) }, (_, i) => [`tab-${i}`, { ...play({ mode: 'cover' }), run: panel(i), scroll: true }])),
+  ...Object.fromEntries(Array.from({ length: Number(process.env.TABS ?? 9) }, (_, i) => [`tab-${i}`, { ...play({ mode: 'cover' }), run: panel(i), scroll: true }])),
   song: { ...play({ mode: 'text' }), run: async (p) => { await p.getByRole('button', { name: 'Текст пісні' }).click(); } },
   spotify: { run: async (p) => { await p.getByRole('button', { name: /^Spotify/ }).click(); }, scroll: true },
   search: { run: async (p) => { await p.getByRole('button', { name: /^Знайти/ }).click(); await p.getByLabel('Назва').fill('перепрограмовування'); await p.keyboard.press('Enter'); await p.locator('.result').first().waitFor(); } },

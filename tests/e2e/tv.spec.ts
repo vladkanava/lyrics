@@ -16,7 +16,8 @@ const change = async (page: Page, api: Api, patch: object) => {
   await page.evaluate(() => dispatchEvent(new Event('online')));
 };
 
-test('телевізор показує той самий рядок без кнопок; відключення посеред пісні нічого не ламає', async ({ page }) => {
+test('телевізор показує той самий рядок без кнопок; відключення посеред пісні нічого не ламає', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', 'WebKit від Playwright пригальмовує сторінку, що не спереду; у WebKit синхронність перевіряє ios/Tests');
   const { api, errors } = await still(page, { mode: 'text' });
   const tv = await plug(page);
   await expect(line(tv.page)).toHaveText((await line(page).textContent())!, { timeout: 9000 });
