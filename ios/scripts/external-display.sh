@@ -17,5 +17,5 @@ sleep 40; tv 1a; phone 1b; sleep 30; tv 1c
 xcrun simctl io "$udid" screenConfig --display=external power off; sleep 8; phone 2
 xcrun simctl io "$udid" screenConfig --display=external power on
 sleep 15; tv 3a; sleep 30; tv 3b; phone 3c
-xcrun simctl spawn "$udid" log show --last 10m --style compact --predicate 'process == "Spivnyk" AND eventMessage CONTAINS "СЦЕНА"' | tail -30
+cat "$(xcrun simctl get_app_container "$udid" com.vladkanava.lyrics data)/Documents/scenes.txt" | tee external-scenes.txt
 ls -la external*

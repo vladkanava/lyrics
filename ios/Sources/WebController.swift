@@ -55,12 +55,12 @@ class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate {
     // MARK: навігація
 
     #if DEBUG
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        NSLog("СЦЕНА %@: сторінку завантажено, розмір %@", String(describing: type(of: self)), NSCoder.string(for: webView.bounds.size))
-    }
+    private(set) var loaded = "ні"
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { loaded = "так" }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        NSLog("СЦЕНА %@: помилка %@", String(describing: type(of: self)), error.localizedDescription)
+        loaded = "помилка: \(error.localizedDescription)"
     }
     #endif
 
@@ -98,6 +98,7 @@ final class PhoneController: WebController {
         #if DEBUG
         // Для перевірки зовнішнього екрана з консолі: одразу відкриває «Приклад».
         if ProcessInfo.processInfo.arguments.contains("-demo") {
+            SceneLog.start()
             Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { timer in
                 self.web.evaluateJavaScript("(b => b ? (b.click(), true) : false)([...document.querySelectorAll('.poster button')].find(b => b.textContent.includes('Приклад')))") { done, _ in
                     if done as? Bool == true { timer.invalidate() }
@@ -154,3 +155,30 @@ final class Stage {
         (from === tv ? phone : tv)?.emit("relay", message)
     }
 }
+
+#if DEBUG
+/// Раз на три секунди записує у файл, що відбувається зі сценами: його читає ios/scripts/external-display.sh.
+enum SceneLog {
+    static func start() {
+        let file = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("scenes.txt")
+        try? Data().write(to: file)
+        let began = Date()
+        Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { _ in
+            let scenes = UIApplication.shared.connectedScenes.map { "\($0.session.role.rawValue.suffix(24)):\($0.activationState.rawValue)" }.joined(separator: " ")
+            var line = "\(Int(Date().timeIntervalSince(began)))с екран=\(Stage.shared.displayConnected) сцени[\(scenes)]"
+            func write() {
+                guard let h = try? FileHandle(forWritingTo: file) else { return }
+                h.seekToEndOfFile()
+                h.write(Data((line + "\n").utf8))
+                try? h.close()
+            }
+            guard let tv = Stage.shared.tv else { return write() }
+            line += " тв[\(tv.loaded) вікно=\(tv.view.window != nil) розмір=\(tv.view.bounds.size) адреса=\(tv.web.url?.absoluteString ?? "нема")]"
+            tv.web.evaluateJavaScript("document.readyState + ' ' + document.visibilityState + ' ' + innerWidth + ' тв=' + !!document.querySelector('.tv') + ' ' + (document.querySelector('.tv')?.innerText ?? '').slice(0, 40).replace(/\\n/g, '/')") { value, error in
+                line += " сторінка[\(value ?? error?.localizedDescription ?? "?")]"
+                write()
+            }
+        }
+    }
+}
+#endif

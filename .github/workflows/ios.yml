@@ -14,7 +14,30 @@ permissions:
   contents: read
 
 jobs:
+  television:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npm run build:ios
+      - run: brew install xcodegen && cd ios && xcodegen
+      - id: sim
+        run: |
+          set -o pipefail
+          python3 ios/scripts/pick-simulator.py large | tee -a "$GITHUB_OUTPUT"
+      - run: |
+          set -o pipefail
+          xcodebuild build -quiet -project ios/Spivnyk.xcodeproj -scheme Spivnyk -destination id=${{ steps.sim.outputs.udid }} -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+      - run: xcrun simctl boot ${{ steps.sim.outputs.udid }}; xcrun simctl bootstatus ${{ steps.sim.outputs.udid }} -b
+      - name: Зовнішній екран
+        run: ios/scripts/external-display.sh ${{ steps.sim.outputs.udid }}
+      - if: always()
+        run: mkdir -p out && cp external*.png out/ && python3 ios/scripts/print-shots.py out
+
   simulator:
+    if: ${{ !contains(github.event.head_commit.message, '[лише телевізор]') }}
     runs-on: xcode-27
     timeout-minutes: 75
     strategy:
@@ -42,11 +65,6 @@ jobs:
           xcodebuild test -project ios/Spivnyk.xcodeproj -scheme Spivnyk -destination id=${{ steps.sim.outputs.udid }} \
             -derivedDataPath build -resultBundlePath result.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log \
             | grep -E "error:|warning: .*Sources|Test Case|СЕРЕДОВИЩЕ|СЕРВЕРИ|ЗБІГ|Не дочекалися|\*\* |failed" || (tail -60 build.log; exit 1)
-      - name: Зовнішній екран
-        if: always()
-        continue-on-error: true
-        timeout-minutes: 18
-        run: ios/scripts/external-display.sh ${{ steps.sim.outputs.udid }}
       - if: always()
         run: |
           mkdir -p out && cp soak.txt external*.png external*.txt out/ 2>/dev/null || true
@@ -60,6 +78,7 @@ jobs:
         with: { name: "ios-${{ matrix.size }}", path: out }
 
   release:
+    if: ${{ !contains(github.event.head_commit.message, '[лише телевізор]') }}
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
