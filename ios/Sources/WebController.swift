@@ -36,9 +36,10 @@ class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate {
         view = web
     }
 
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        load()
+    /// Вантажимо, коли розмір і безпечні поля вже відомі: інакше перший кадр малюється під годинником.
+    override func viewIsAppearing(_ animated: Bool) {
+        super.viewIsAppearing(animated)
+        if web.url == nil { load() }
     }
 
     func load() {

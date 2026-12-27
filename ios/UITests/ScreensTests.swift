@@ -24,6 +24,7 @@ final class ScreensTests: XCTestCase {
     private func openDemo() {
         let demo = button("Приклад")
         XCTAssertTrue(demo.waitForExistence(timeout: 40), "нема головної")
+        sleep(1)
         shot("1-головна")
         demo.tap()
         XCTAssertTrue(button("Налаштування").waitForExistence(timeout: 20))
@@ -42,7 +43,7 @@ final class ScreensTests: XCTestCase {
         sleep(1)
         shot("4-налаштування-боком")
         XCUIDevice.shared.orientation = .portrait
-        sleep(2)
+        sleep(6)
         shot("5-налаштування")
     }
 
@@ -85,7 +86,12 @@ final class ScreensTests: XCTestCase {
         guard let minutes = ProcessInfo.processInfo.environment["SOAK_MINUTES"].flatMap(Double.init) else { throw XCTSkip("лише з SOAK_MINUTES") }
         openDemo()
         let end = Date().addingTimeInterval(minutes * 60)
-        while Date() < end { sleep(10) }
+        let play = app.webViews.buttons["Грати"]
+        while Date() < end {
+            sleep(8)
+            // Приклад триває трохи більше хвилини: щойно скінчився, вмикаємо знову.
+            if play.exists { play.tap() }
+        }
         shot("11-після-довгої-роботи")
         XCTAssertEqual(app.state, .runningForeground)
     }
