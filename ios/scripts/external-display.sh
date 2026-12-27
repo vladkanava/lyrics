@@ -2,8 +2,8 @@
 # Вмикає в Simulator справжній зовнішній екран 1080p і знімає, що на ньому показує застосунок.
 set -x
 udid=$1
-open -a Simulator --args -CurrentDeviceUDID "$udid"; sleep 15
-osascript <<'AS' 2>&1 | tee external-menu.txt
+perl -e 'alarm 30; exec @ARGV' open -a Simulator --args -CurrentDeviceUDID "$udid"; sleep 15
+perl -e 'alarm 60; exec @ARGV' osascript <<'AS' 2>&1 | tee external-menu.txt
 tell application "Simulator" to activate
 delay 2
 tell application "System Events" to tell process "Simulator"

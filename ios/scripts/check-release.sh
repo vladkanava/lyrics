@@ -6,7 +6,7 @@ plist() { /usr/libexec/PlistBuddy -c "Print :$1" "$app/Info.plist"; }
 echo "Bundle ID: $(plist CFBundleIdentifier), версія $(plist CFBundleShortVersionString) ($(plist CFBundleVersion)), мінімальна iOS $(plist MinimumOSVersion), SDK $(plist DTSDKName)"
 [ "$(plist CFBundleIdentifier)" = com.vladkanava.lyrics ]
 [ "$(plist ITSAppUsesNonExemptEncryption)" = false ]
-[ "$(plist CFBundleIconName)" = AppIcon ]
+[ "$(plist CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName)" = AppIcon ]
 test -f "$app/PrivacyInfo.xcprivacy" && plutil -lint "$app/PrivacyInfo.xcprivacy"
 test -f "$app/Assets.car"
 test -f "$app/web/index.html"
