@@ -41,11 +41,17 @@ final class TVSceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.isHidden = false
         self.window = window
         Stage.shared.setDisplay(true)
+        #if DEBUG
+        NSLog("СЦЕНА телевізора: підключено")
+        #endif
     }
 
     func sceneDidDisconnect(_ scene: UIScene) {
         window?.rootViewController = nil
         window = nil
         Stage.shared.setDisplay(false)
+        #if DEBUG
+        NSLog("СЦЕНА телевізора: відключено")
+        #endif
     }
 }

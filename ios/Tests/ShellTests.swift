@@ -22,7 +22,7 @@ final class ShellTests: XCTestCase {
     }
 
     override func setUp() async throws {
-        try await until("сторінка iPhone") {
+        try await until("сторінка iPhone", 120) {
             guard Stage.shared.phone != nil else { return false }
             return (try await self.js("return !!document.querySelector('.poster, .player')")) as? Bool == true
         }

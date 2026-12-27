@@ -54,6 +54,16 @@ class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate {
 
     // MARK: навігація
 
+    #if DEBUG
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        NSLog("СЦЕНА %@: сторінку завантажено, розмір %@", String(describing: type(of: self)), NSCoder.string(for: webView.bounds.size))
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        NSLog("СЦЕНА %@: помилка %@", String(describing: type(of: self)), error.localizedDescription)
+    }
+    #endif
+
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url else { return decisionHandler(.cancel) }
         if url.scheme == AppScheme.name || url.scheme == "blob" || url.scheme == "about" { return decisionHandler(.allow) }

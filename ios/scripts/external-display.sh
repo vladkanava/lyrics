@@ -10,14 +10,12 @@ sleep 5
 app=$(find build/Build/Products -name Spivnyk.app -maxdepth 2 | head -1)
 xcrun simctl install "$udid" "$app"
 xcrun simctl launch --terminate-running-process "$udid" com.vladkanava.lyrics -demo
-sleep 30
 tv() { xcrun simctl io "$udid" screenshot --display=external "external-$1.png"; }
-tv 1-song
-xcrun simctl io "$udid" screenshot --display=internal external-2-phone.png
-# Відключаємо й підключаємо посеред пісні.
-xcrun simctl io "$udid" screenConfig --display=external power off; sleep 5
-xcrun simctl io "$udid" screenshot --display=internal external-3-phone-alone.png
-xcrun simctl io "$udid" screenConfig --display=external power on; sleep 12
-tv 4-again
-xcrun simctl io "$udid" screenshot --display=internal external-5-phone.png
+phone() { xcrun simctl io "$udid" screenshot --display=internal "external-$1.png"; }
+sleep 40; tv 1a; phone 1b; sleep 30; tv 1c
+# Відключаємо й підключаємо, поки застосунок працює.
+xcrun simctl io "$udid" screenConfig --display=external power off; sleep 8; phone 2
+xcrun simctl io "$udid" screenConfig --display=external power on
+sleep 15; tv 3a; sleep 30; tv 3b; phone 3c
+xcrun simctl spawn "$udid" log show --last 10m --style compact --predicate 'process == "Spivnyk" AND eventMessage CONTAINS "СЦЕНА"' | tail -30
 ls -la external*

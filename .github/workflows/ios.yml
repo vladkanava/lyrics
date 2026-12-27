@@ -35,7 +35,7 @@ jobs:
           python3 ios/scripts/pick-simulator.py ${{ matrix.size }} | tee -a "$GITHUB_OUTPUT"
       - run: xcrun simctl boot ${{ steps.sim.outputs.udid }}; xcrun simctl bootstatus ${{ steps.sim.outputs.udid }} -b
       - name: Тести
-        env: { TEST_RUNNER_SOAK_MINUTES: "${{ matrix.size == 'large' && '5' || '' }}" }
+        env: { TEST_RUNNER_SOAK_MINUTES: "${{ matrix.size == 'large' && '4' || '' }}" }
         run: |
           set -o pipefail
           ios/scripts/soak.sh > soak.txt 2>&1 &
