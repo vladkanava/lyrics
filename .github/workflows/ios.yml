@@ -16,7 +16,7 @@ permissions:
 jobs:
   simulator:
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -45,7 +45,7 @@ jobs:
       - name: Зовнішній екран
         if: always()
         continue-on-error: true
-        timeout-minutes: 5
+        timeout-minutes: 18
         run: ios/scripts/external-display.sh ${{ steps.sim.outputs.udid }}
       - if: always()
         run: |
