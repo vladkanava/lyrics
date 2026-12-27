@@ -227,12 +227,13 @@ try {
     };
     const radio = "[...document.querySelectorAll('.sheet [role=radio]')].find(b=>b.textContent===arguments[0]).click()";
     const range = "const i=document.querySelector(`.sheet input[aria-label=\"${arguments[0]}\"]`);i.value=arguments[1];i.dispatchEvent(new Event('input'))";
-    for (const n of ['Обкладинка', 'Градієнт', 'Один колір', 'Свій колір']) await step(n, radio, n);
+    await step('обкладинка', radio, 'Обкладинка');
+    await step('масштаб', range, 'Масштаб', '2.5');
+    for (const n of ['Градієнт', 'Один колір', 'Свій колір']) await step(n, radio, n);
     await step('перший колір', range, 'Перший колір', '#ffee00');
     await step('яскравість', range, 'Яскравість', '0.2');
     await step('чорний', radio, 'Чорний');
     await step('плями', radio, 'Плями');
-    await step('масштаб', range, 'Масштаб', '2.5');
     await step('насиченість', range, 'Насиченість', '0');
   });
   await test('текст без часу', async () => {

@@ -75,7 +75,8 @@ export async function signIn(): Promise<ReturnResult | void> {
     write(K.pending, null);
     throw new AuthError(String((e as Error)?.message ?? e).includes('cancel') ? 'Вхід у Spotify скасовано.' : 'Не вдалося відкрити вхід у Spotify. Перевір інтернет і спробуй ще раз.');
   });
-  return handleReturn(back);
+  const r = await handleReturn(back);
+  return r.kind === 'elsewhere' ? { kind: 'error', message: 'Відповідь Spotify не від цього входу. Спробуй увійти ще раз.' } : r;
 }
 
 export type ReturnResult = { kind: 'none' } | { kind: 'ok' } | { kind: 'error'; message: string } | { kind: 'elsewhere'; link: string };
