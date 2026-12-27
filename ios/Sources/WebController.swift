@@ -84,7 +84,8 @@ class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate {
 }
 
 final class PhoneController: WebController {
-    private var accessory: Any?
+    private var registration: Any?
+    private var attempts = 0
 
     init() { super.init(query: "") }
 
@@ -94,7 +95,6 @@ final class PhoneController: WebController {
     override func viewDidLoad() {
         super.viewDidLoad()
         Stage.shared.phone = self
-        registerDisplay()
         #if DEBUG
         // Для перевірки зовнішнього екрана з консолі: одразу відкриває «Приклад».
         if ProcessInfo.processInfo.arguments.contains("-demo") {
@@ -108,22 +108,72 @@ final class PhoneController: WebController {
         #endif
     }
 
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        if registration == nil { registerDisplay() }
+    }
+
     /// З iOS 27 система не створює сцену зовнішнього екрана сама: екран треба оголосити «аксесуаром» контролера.
+    /// Робимо це, коли контролер уже на екрані. Якщо телевізор підключили ще до запуску, система
+    /// інколи не дає сцени з першого разу, тому перевіряємо й реєструємося знову.
     private func registerDisplay() {
         guard #available(iOS 27.0, *) else { return }
+        if let old = registration as? UISceneAccessoryRegistration { unregisterSceneAccessory(old) }
         let configuration = UISceneConfiguration()
         configuration.delegateClass = TVSceneDelegate.self
-        accessory = registerSceneAccessory(UISceneAccessory.externalNonInteractive(sceneConfiguration: configuration))
+        let fresh = registerSceneAccessory(UISceneAccessory.externalNonInteractive(sceneConfiguration: configuration))
+        fresh.isEnabled = true
+        registration = fresh
+        watchDisplay()
     }
+
+    @available(iOS 27.0, *)
+    private func watchDisplay() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            guard let self, let current = self.registration as? UISceneAccessoryRegistration else { return }
+            if current.isAvailable && !Stage.shared.displayConnected && self.view.window?.windowScene?.activationState == .foregroundActive {
+                self.attempts += 1
+                if self.attempts <= 5 { return self.registerDisplay() }
+            } else {
+                self.attempts = 0
+            }
+            self.watchDisplay()
+        }
+    }
+
+    #if DEBUG
+    var displayState: String {
+        guard #available(iOS 27.0, *), let r = registration as? UISceneAccessoryRegistration else { return "нема" }
+        return "доступний=\(r.isAvailable) увімкнено=\(r.isEnabled) спроб=\(attempts)"
+    }
+    #endif
 }
 
 final class TVController: WebController {
+    /// Сторінка озвалася до телефона, отже, працює.
+    var alive = false
+
     init() { super.init(query: "?tv=1") }
 
     override func viewDidLoad() {
         super.viewDidLoad()
         Stage.shared.tv = self
         view.isUserInteractionEnabled = false
+        watch(after: 6)
+    }
+
+    override func load() {
+        alive = false
+        super.load()
+    }
+
+    /// Порожній телевізор нікому натиснути «оновити»: якщо сторінка мовчить, завантажуємо її ще раз.
+    private func watch(after seconds: Double) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
+            guard let self, Stage.shared.tv === self else { return }
+            if !self.alive { self.load() }
+            self.watch(after: self.alive ? 10 : min(40, seconds * 2))
+        }
     }
 }
 
@@ -152,6 +202,7 @@ final class Stage {
     }
 
     func relay(_ message: Any, from: WebController?) {
+        if from === tv { (tv as? TVController)?.alive = true }
         (from === tv ? phone : tv)?.emit("relay", message)
     }
 }
@@ -165,7 +216,7 @@ enum SceneLog {
         let began = Date()
         Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { _ in
             let scenes = UIApplication.shared.connectedScenes.map { "\($0.session.role.rawValue.suffix(24)):\($0.activationState.rawValue)" }.joined(separator: " ")
-            var line = "\(Int(Date().timeIntervalSince(began)))с екран=\(Stage.shared.displayConnected) сцени[\(scenes)]"
+            var line = "\(Int(Date().timeIntervalSince(began)))с екран=\(Stage.shared.displayConnected) реєстрація[\((Stage.shared.phone as? PhoneController)?.displayState ?? "?")] сцени[\(scenes)]"
             func write() {
                 guard let h = try? FileHandle(forWritingTo: file) else { return }
                 h.seekToEndOfFile()
