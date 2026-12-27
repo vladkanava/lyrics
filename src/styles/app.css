@@ -705,6 +705,10 @@ details > * + * { margin-top: 10px; }
 .tv [data-mode='text'].player::after, .tv [data-mode='text'] :is(.cover, .meta) { display: none; }
 .tv .player { --pad: calc(5vw * var(--margins)); }
 .tv [data-mode='cover'].player { --side: max(110px, min(min(34vw, 66vh) * var(--cover-size), 100vh - var(--rest), 46vw)); }
+@media (min-aspect-ratio: 1/1) {
+  .tv [data-mode='cover'] .artist { font-size: calc(clamp(16px, 0.95vw + 0.95vh, 44px) * var(--meta-size) * var(--fit)); margin-top: 0.15em; }
+  .tv [data-mode='cover'] .album { font-size: calc(clamp(14px, 0.72vw + 0.8vh, 36px) * var(--meta-size) * var(--fit)); }
+}
 .tv .waiting :is(.cover, .meta) { visibility: hidden; }
 .tv .waiting .stage { grid-area: 1 / 1 / -1 / -1; margin: 0; }
 .tv .message-box { max-width: 60vw; gap: 2vh; }

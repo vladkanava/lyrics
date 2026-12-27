@@ -248,8 +248,8 @@ export class SettingsStore {
   private frozen = false;
 
   /** Телефон і телевізор мають однаково влаштовані, але окремі сховища. */
-  constructor(private name = KEY) {
-    this.base = { ...defaults(), ...clean(read(name)) };
+  constructor(private name = KEY, private own: Partial<Settings> = {}) {
+    this.base = { ...defaults(), ...own, ...clean(read(name)) };
     this.wide = pick(clean(read(`${name}.wide`)), visual);
     const saved = read(STYLES);
     this.styles = (Array.isArray(saved) ? saved : []).map(toStyle).filter((x) => x !== null).slice(0, MAX_STYLES);
@@ -321,7 +321,7 @@ export class SettingsStore {
 
   reset(keys?: readonly Key[]): void {
     this.remember();
-    const std = defaults();
+    const std = { ...defaults(), ...this.own };
     if (keys) {
       const own = (k: Key) => this.inWide && this.apart(k);
       Object.assign(this.base, pick(std, (k) => keys.includes(k) && !own(k)));
@@ -550,7 +550,7 @@ export function decodeStyle(code: string): Style | null {
 
 export const settings = new SettingsStore();
 /** Налаштування телевізора; діють лише TV_KEYS і, якщо ввімкнено власний фон, BACK. */
-export const tv = new SettingsStore('spivnyk.tv');
+export const tv = new SettingsStore('spivnyk.tv', { mode: 'cover' });
 
 /** Повний вигляд телевізора: своє — зі сховища телевізора, решта (шрифт, кольори, рух) — як на телефоні. */
 export function tvLook(phone = settings, screen = tv): Settings {

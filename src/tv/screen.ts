@@ -31,6 +31,7 @@ export class TvScreen {
   private clock = new SongClock();
   private raf = 0;
   private song = '';
+  private seen = '';
   private heard = false;
 
   constructor() {
@@ -92,18 +93,17 @@ export class TvScreen {
       this.beat = null;
       this.clock.set(0, false);
     }
-    const c = show.content;
-    if (JSON.stringify(c) !== JSON.stringify(before?.content) || !before) {
+    const c: Show['content'] = t ? show.content : { kind: 'message', head: 'Співник', text: 'Увімкни пісню на iPhone, і слова з’являться тут.' };
+    if (JSON.stringify(c) !== this.seen) {
+      this.seen = JSON.stringify(c);
       this.message.hidden = c.kind === 'synced' || c.kind === 'plain';
       if (c.kind === 'synced') this.lyrics.setCues(c.cues, this.lyricTime());
       else if (c.kind === 'plain') this.lyrics.setPlain(c.text);
       else {
         this.lyrics.clear();
-        this.message.replaceChildren(!t ? box('Співник', 'Увімкни пісню на iPhone, і слова з’являться тут.')
-          : c.kind === 'message' ? box(c.head, c.text) : h('div', { class: 'loading' }, h('i'), h('i'), h('i')));
+        this.message.replaceChildren(c.kind === 'message' ? box(c.head, c.text) : h('div', { class: 'loading' }, h('i'), h('i'), h('i')));
       }
     }
-    if (!t) this.message.replaceChildren(box('Співник', 'Увімкни пісню на iPhone, і слова з’являться тут.'));
     this.fit();
     this.kick();
   }

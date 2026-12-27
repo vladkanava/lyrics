@@ -1,8 +1,10 @@
 """Найменший або найбільший iPhone із найновішою iOS серед симуляторів."""
-import json, subprocess, sys
+import json, re, subprocess, sys
 
 data = json.loads(subprocess.check_output(['xcrun', 'simctl', 'list', 'devices', 'available', '-j']))['devices']
-runtimes = sorted((r for r in data if 'iOS' in r and any('iPhone' in d['name'] for d in data[r])), key=lambda r: [int(x) for x in r.split('iOS-')[1].split('-')])
+# Бувають ще збірки iOS для однієї моделі (iOS-27-1-iPhone19…): вони не для всіх, тож їх минаємо.
+runtimes = sorted((r for r in data if re.search(r'\.iOS(-\d+)+$', r) and any('iPhone' in d['name'] for d in data[r])), key=lambda r: [int(x) for x in re.findall(r'\d+', r.split('.iOS')[1])])
+print('iOS:', runtimes, file=sys.stderr)
 runtime = runtimes[-1]
 phones = [d for d in data[runtime] if 'iPhone' in d['name']]
 print('Є:', [d['name'] for d in phones], file=sys.stderr)

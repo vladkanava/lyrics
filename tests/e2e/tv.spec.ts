@@ -98,4 +98,12 @@ test('телевізор: зміна пісні, текст без часу, н�
   await page.mouse.move(200, 200);
   await btn(page, 'На головну').click();
   await expect(tv.page.getByText('Увімкни пісню на iPhone')).toBeVisible();
+  // Те саме після пісні з рядками: старі рядки не мають лишитися.
+  await change(page, api, { song: SONGS.first });
+  await btn(page, /^Слова/).click();
+  await expect(line(tv.page)).toBeVisible({ timeout: 9000 });
+  await page.mouse.move(300, 300);
+  await btn(page, 'На головну').click();
+  await expect(tv.page.getByText('Увімкни пісню на iPhone')).toBeVisible();
+  await expect(tv.page.locator('.row')).toHaveCount(0);
 });
