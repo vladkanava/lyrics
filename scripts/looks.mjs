@@ -19,7 +19,7 @@ for (const [s, [width, height]] of Object.entries(SIZES)) {
     await p.locator('.row.on').first().waitFor({ timeout: 9000 });
     await p.waitForTimeout(1500);
   };
-  for (const [id, label] of [['styles', 'Стилі'], ['layout', 'Екран'], ['text', 'Текст'], ['lines', 'Рядки'], ['back', 'Тло'], ['control', 'Керування'], ['more', 'Інше']]) {
+  for (const [id, label] of [['styles', 'Стилі'], ['layout', 'Екран'], ['text', 'Текст'], ['lines', 'Рядки'], ['back', 'Фон'], ['control', 'Керування'], ['more', 'Інше']]) {
     if (!`tab-${id}-${s}`.includes(only)) continue;
     await start({ mode: s === 'v' ? 'text' : 'cover' });
     await p.getByRole('button', { name: 'Налаштування' }).click();

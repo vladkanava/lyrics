@@ -678,3 +678,22 @@ details > * + * { margin-top: 10px; }
   @starting-style { .sheet[open], .toast { transform: none; } }
 }
 .calm *, .calm *::before, .calm *::after { transition-property: opacity, color, background-color !important; }
+
+/* ---------- вибір точки на екрані ---------- */
+
+.spot { width: 100%; padding-bottom: 6px; }
+.spot > .field output { color: var(--ink-2); }
+.spot-pad {
+  position: relative; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); margin: 2px auto 10px; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab;
+  --tall: clamp(138px, 30vh, 230px); height: var(--tall); width: clamp(138px, calc(var(--tall) * var(--ratio)), 248px); border-radius: 16px; background: rgb(0 0 0 / 0.26); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.22);
+}
+.spot-pad button { min-width: 44px; min-height: 44px; display: grid; padding: 9px; }
+.spot-pad button i { width: 7px; height: 7px; border-radius: 50%; background: rgb(255 255 255 / 0.55); place-self: center; }
+.spot-pad button:nth-of-type(3n + 1) i { justify-self: start; }
+.spot-pad button:nth-of-type(3n) i { justify-self: end; }
+.spot-pad button:nth-of-type(-n + 3) i { align-self: start; }
+.spot-pad button:nth-of-type(n + 7) i { align-self: end; }
+.spot-handle { position: absolute; width: 26px; height: 26px; margin: -13px; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgb(0 0 0 / 0.45); pointer-events: none; }
+.tiles.backs { grid-template-columns: 1fr 1fr; gap: 8px; }
+.back-tile { min-height: 48px; padding: 8px 12px; border-radius: 16px; background: rgb(255 255 255 / 0.1); font-size: 15px; font-weight: 550; text-align: center; }
+.back-tile[aria-pressed='true'] { background: rgb(255 255 255 / 0.28); box-shadow: inset 0 0 0 2px #fff; }

@@ -14,27 +14,28 @@ const FADE_MS = 1800;
 
 const VERT = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
 const FRAG = `precision highp float;
-uniform sampler2D a,b;uniform vec2 res;uniform float t,k,bright,kind,sat,zoom,vig;uniform vec3 flat_,flat2;uniform vec2 dir;uniform float safe;
+uniform sampler2D a,b;uniform vec2 res;uniform float t,k,bright,kind,sat,vig,dim;uniform vec3 flat_,flat2;uniform vec2 dir;uniform float safe;
+// Центр обертання й місце обкладинки (частки довшої сторони екрана, y вгору), кут і половина сторони обкладинки.
+uniform vec2 pivot,place;uniform float ang,span;
 mat2 rot(float x){float c=cos(x),s=sin(x);return mat2(c,-s,s,c);}
-// Уся обкладинка обертається навколо центру.
-vec3 disc(sampler2D s,vec2 p){
-  vec3 c=texture2D(s,rot(t*.5)*p*.68+.5).rgb;
-  return mix(c,texture2D(s,rot(-t*.32+2.)*p*.5+.5).rgb,.35);
+// Точка екрана → точка обкладинки: спершу повертаємо навколо центру обертання, потім відлічуємо від місця обкладинки.
+vec2 onCover(vec2 p,float turn,float size){
+  vec2 q=rot(turn)*(p-pivot)-(place-pivot);
+  return vec2(.5+.5*q.x/size,.5-.5*q.y/size);
 }
-vec3 scene(sampler2D s,vec2 p,float seed){
-  if(kind>.5)return disc(s,p);
-  p+=.07*vec2(sin(p.y*3.1+t*.9+seed),cos(p.x*2.7-t*.8));
-  vec3 c=texture2D(s,rot(t*.23)*p*.62+.5).rgb;
-  vec2 q=p-rot(-t*.17)*vec2(.42,.16);
-  c=mix(c,texture2D(s,rot(-t*.41+1.3)*q*.78+.5).rgb,.88*smoothstep(.62,.08,length(q)));
-  vec2 r=p-rot(t*.29+2.4)*vec2(.36,-.2);
-  c=mix(c,texture2D(s,rot(t*.53+3.9)*r*.95+.5).rgb,.8*smoothstep(.46,.05,length(r)));
-  return c;
+vec3 scene(sampler2D s,vec2 p){
+  if(kind>.5)return texture2D(s,onCover(p,ang,span)).rgb;
+  // «Плями»: ті самі обкладинки різного розміру з різною швидкістю, але всі навколо одного центру.
+  float d=length(p-pivot),off=length(place-pivot);
+  // Хвилі згасають біля центру обертання, щоб він не блукав; розмір із запасом на них.
+  p+=.06*smoothstep(0.,.3,d)*vec2(sin(p.y*3.1+t*.9),cos(p.x*2.7-t*.8));
+  vec3 c=texture2D(s,onCover(p,ang,span+.09)).rgb;
+  c=mix(c,texture2D(s,onCover(p,ang*.5+2.1,max(span*.8,off+.64))).rgb,.6*smoothstep(.55,.1,d));
+  return mix(c,texture2D(s,onCover(p,ang*1.6+4.2,max(span*.62,off+.45))).rgb,.5*smoothstep(.36,.02,d));
 }
 float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 void main(){
   vec2 q=(gl_FragCoord.xy-.5*res)/max(res.x,res.y);
-  vec2 p=q/zoom;
   vec3 c;
   if(kind>2.5){
     // Градієнт: проєкція на напрямок, розтягнута так, щоб краї екрана були чистими кольорами.
@@ -42,8 +43,8 @@ void main(){
     c=mix(flat_,flat2,smoothstep(0.,1.,.5+.5*dot(q,dir)/dot(h,abs(dir))));
   }else if(kind>1.5)c=flat_;
   else{
-    c=scene(a,p,0.);
-    if(k<1.)c=mix(scene(b,p,2.),c,smoothstep(0.,1.,k));
+    c=scene(a,q);
+    if(k<1.)c=mix(scene(b,q),c,smoothstep(0.,1.,k));
   }
   float l=dot(c,vec3(.299,.587,.114));
   c=max(vec3(0.),mix(vec3(l),c,1.35*sat))*bright*1.15;
@@ -54,11 +55,35 @@ void main(){
   float cap=mix(.2,.4,bright),knee=cap*.6;
   if(safe>.5&&l>knee)c*=(knee+(cap-knee)*(1.-exp(-(l-knee)/(cap-knee))))/l;
   c*=max(0.,1.-.7*vig*dot(q,q));
+  c*=1.-dim;
   c+=(hash(gl_FragCoord.xy)-.5)/170.*step(.001,l);
   gl_FragColor=vec4(c,1.);
 }`;
 
 type Rgb = [number, number, number];
+/** Де що стоїть, у відсотках екрана. */
+export interface Spot { px: number; py: number; cx: number; cy: number }
+
+/**
+ * Найменша половина сторони обкладинки, за якої вона закриває весь екран (w×h, довша сторона = 1).
+ * Беремо коло, вписане в обкладинку: тоді кут повороту не має значення.
+ * turning = 1 — запас на повний оберт, 0 — лише для теперішнього кута.
+ */
+export function coverSpan(w: number, h: number, s: Spot, angle: number, turning: number): number {
+  const X = (v: number) => (v / 100 - 0.5) * w;
+  const Y = (v: number) => (0.5 - v / 100) * h;
+  const far = (x: number, y: number) => Math.hypot(Math.abs(x) + w / 2, Math.abs(y) + h / 2);
+  const [px, py] = [X(s.px), Y(s.py)];
+  const [dx, dy] = [X(s.cx) - px, Y(s.cy) - py];
+  const [c, i] = [Math.cos(angle), Math.sin(angle)];
+  const now = far(px + dx * c - dy * i, py + dx * i + dy * c);
+  const always = far(px, py) + Math.hypot(dx, dy);
+  return now + (always - now) * turning;
+}
+
+/** Масштаб із налаштувань → у скільки разів обкладинка більша за найменшу дозволену. */
+export const zoomOver = (z: number) => (z < 1 ? 1 + ((z - 0.4) / 0.6) * 0.33 : 1.33 * z);
+
 type Cooked = { pixels: Uint8ClampedArray; average: Rgb };
 
 export class Background {
@@ -68,6 +93,12 @@ export class Background {
   private front = 0;
   private raw: ImageData;
   private time = 40 + Math.random() * 60;
+  /** Кут обкладинки в радіанах проти годинникової стрілки; нерухома обкладинка стоїть рівно. */
+  private angle = 0;
+  /** Плавні копії налаштувань: під час перетягування й повороту екрана нічого не стрибає. */
+  private at = { px: 50, py: 50, cx: 50, cy: 50, over: 1.33, turning: 1 };
+  private settled = false;
+  private pixels: [Uint8ClampedArray | null, Uint8ClampedArray | null] = [null, null];
   private speed = 1;
   private last = 0;
   private fadeFrom = -1e9;
@@ -79,7 +110,7 @@ export class Background {
   /** Два головні кольори обкладинки для градієнта. */
   private pair: [Rgb, Rgb] = [[60, 70, 80], [20, 24, 30]];
 
-  constructor(private canvas: HTMLCanvasElement) {
+  constructor(private canvas: HTMLCanvasElement, private maxSide = MAX_SIDE) {
     this.raw = paintSeed('Співник');
     canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
@@ -145,7 +176,7 @@ export class Background {
     const loc = gl.getAttribLocation(prog, 'p');
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    for (const u of ['a', 'b', 'res', 't', 'k', 'bright', 'kind', 'sat', 'zoom', 'vig', 'flat_', 'flat2', 'dir', 'safe']) this.uni[u] = gl.getUniformLocation(prog, u);
+    for (const u of ['a', 'b', 'res', 't', 'k', 'bright', 'kind', 'sat', 'vig', 'dim', 'pivot', 'place', 'ang', 'span', 'flat_', 'flat2', 'dir', 'safe']) this.uni[u] = gl.getUniformLocation(prog, u);
     this.tex = [0, 1].map(() => {
       const t = gl.createTexture()!;
       gl.bindTexture(gl.TEXTURE_2D, t);
@@ -170,11 +201,46 @@ export class Background {
     const gl = this.gl;
     if (!gl) return;
     if (fade) {
+      // Пісню перемкнули посеред переходу: починаємо від того, що зараз на екрані, а не від цілої попередньої обкладинки.
+      const [now, old] = [this.pixels[this.front], this.pixels[1 - this.front]];
+      const k = Math.min(1, (performance.now() - this.fadeFrom) / FADE_MS);
+      if (now && old && k < 1) {
+        const mix = k * k * (3 - 2 * k);
+        this.put(this.front, now.map((v, i) => old[i] + (v - old[i]) * mix));
+      }
       this.front = 1 - this.front;
       this.fadeFrom = performance.now();
     }
-    gl.bindTexture(gl.TEXTURE_2D, this.tex[this.front]);
+    this.put(this.front, pixels);
+  }
+
+  private put(i: number, pixels: Uint8ClampedArray): void {
+    this.pixels[i as 0 | 1] = pixels;
+    const gl = this.gl!;
+    gl.bindTexture(gl.TEXTURE_2D, this.tex[i]);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, TEX, TEX, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(pixels.buffer));
+  }
+
+  /** Наближає видимий стан до налаштувань; повертає, чи все вже на місці. */
+  private ease(dt: number, still: boolean): boolean {
+    const s = settings.value;
+    const snap = this.reduce.matches || s.calm || !this.settled && !this.last;
+    const k = snap ? 1 : 1 - Math.exp(-dt * 7);
+    const goal = { px: s.pivotX, py: s.pivotY, cx: s.coverX, cy: s.coverY, over: zoomOver(s.bgZoom), turning: still ? 0 : 1 };
+    let left = 0;
+    for (const key of Object.keys(goal) as (keyof typeof goal)[]) {
+      const d = goal[key] - this.at[key];
+      const near = Math.abs(d) < 0.002;
+      this.at[key] = near ? goal[key] : this.at[key] + d * k;
+      if (!near) left++;
+    }
+    if (still && this.angle) {
+      // Зупинена обкладинка м'яко стає рівно, найкоротшим шляхом.
+      this.angle = Math.atan2(Math.sin(this.angle), Math.cos(this.angle)) * (1 - (snap ? 1 : 1 - Math.exp(-dt * 3)));
+      if (Math.abs(this.angle) < 0.002) this.angle = 0;
+      else left++;
+    }
+    return (this.settled = !left || snap);
   }
 
   /** Колір сторінки під тлом і світлий відтінок обкладинки. */
@@ -198,7 +264,7 @@ export class Background {
   private resize(): void {
     const { clientWidth: w, clientHeight: hgt } = this.canvas;
     if (!w || !hgt) return;
-    const k = Math.min(1, MAX_SIDE / Math.max(w, hgt));
+    const k = Math.min(1, this.maxSide / Math.max(w, hgt));
     this.canvas.width = Math.max(2, Math.round(w * k));
     this.canvas.height = Math.max(2, Math.round(hgt * k));
     this.draw(performance.now());
@@ -218,10 +284,15 @@ export class Background {
       this.last = now;
       // На паузі тло не завмирає, а лише сповільнюється.
       this.speed += ((this.playing ? 1 : 0.3) - this.speed) * Math.min(1, dt * 1.5);
-      if (!still) this.time += dt * settings.value.bgSpeed * this.speed * 0.42;
+      if (!still) {
+        const step = dt * settings.value.bgSpeed * this.speed;
+        this.time += step * 0.42;
+        this.angle = (this.angle + step * 0.21 * (settings.value.bgDir === 'ccw' ? 1 : -1)) % (Math.PI * 200);
+      }
+      this.ease(dt, still);
       this.draw(now);
     }
-    if (!still || fading) this.raf = requestAnimationFrame(this.frame);
+    if (!still || fading || !this.settled) this.raf = requestAnimationFrame(this.frame);
     else this.last = 0;
   };
 
@@ -248,7 +319,14 @@ export class Background {
     gl.uniform1f(this.uni.bright, s.bgBrightness);
     gl.uniform1f(this.uni.kind, grad ? 3 : solid ? 2 : s.bgStyle === 'spin' ? 1 : 0);
     gl.uniform1f(this.uni.sat, s.bgColors);
-    gl.uniform1f(this.uni.zoom, s.bgZoom);
+    const long = Math.max(width, height);
+    const [sw, sh] = [width / long, height / long];
+    const { px, py, cx, cy, over, turning } = this.at;
+    gl.uniform2f(this.uni.pivot, (px / 100 - 0.5) * sw, (0.5 - py / 100) * sh);
+    gl.uniform2f(this.uni.place, (cx / 100 - 0.5) * sw, (0.5 - cy / 100) * sh);
+    gl.uniform1f(this.uni.ang, this.angle);
+    gl.uniform1f(this.uni.span, coverSpan(sw, sh, this.at, this.angle, turning) * over);
+    gl.uniform1f(this.uni.dim, s.bgDim);
     gl.uniform1f(this.uni.vig, s.bgVignette);
     const [r, g, b] = solid ?? [0, 0, 0];
     gl.uniform3f(this.uni.flat_, r / 255, g / 255, b / 255);

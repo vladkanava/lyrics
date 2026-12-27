@@ -1,7 +1,7 @@
 name: Перевірка в браузерах
 on:
   push:
-    branches: [main]
+    branches: [main, ios-airplay]
   workflow_dispatch:
 
 concurrency:

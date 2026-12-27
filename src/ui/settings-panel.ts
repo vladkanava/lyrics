@@ -1,7 +1,7 @@
 import type { App } from '../app';
 import { db } from '../core/db';
 import {
-  decodeStyle, defaults, encodeStyle, PRESETS, PREVIEW, RANGES, settings, stylesFromFile, stylesToFile, type Font, type Key, type Settings, type Style,
+  BACK, BACKS, decodeStyle, defaults, encodeStyle, PRESETS, PREVIEW, RANGES, settings, stylesFromFile, stylesToFile, type Font, type Key, type Settings, type Style,
 } from '../core/settings';
 import { isSignedIn } from '../sources/spotify-auth';
 import { openSpotify } from './dialogs';
@@ -12,7 +12,7 @@ import { action, confirmInline, group, note, Panel, segments, slider, toast, tog
 
 type Tab = 'styles' | 'layout' | 'cover' | 'text' | 'lines' | 'back' | 'control' | 'more';
 const TABS: [Tab, string][] = [
-  ['styles', 'Пресети'], ['text', 'Текст'], ['lines', 'Рядки'], ['back', 'Тло'], ['cover', 'Обкладинка'], ['control', 'Кнопки'], ['layout', 'Екран'], ['more', 'Інше'],
+  ['styles', 'Пресети'], ['text', 'Текст'], ['lines', 'Рядки'], ['back', 'Фон'], ['cover', 'Обкладинка'], ['control', 'Кнопки'], ['layout', 'Екран'], ['more', 'Інше'],
 ];
 /** Що повертає до типового кнопка внизу вкладки. */
 const OF_TAB: Partial<Record<Tab, Key[]>> = {
@@ -20,7 +20,7 @@ const OF_TAB: Partial<Record<Tab, Key[]>> = {
   cover: ['showCover', 'shape', 'coverSize', 'coverRound', 'coverShadow', 'metaAlign', 'showMeta', 'showAlbum', 'metaSize'],
   text: ['align', 'font', 'size', 'weight', 'lineHeight', 'tracking', 'caps', 'color', 'colorOwn', 'restColor', 'restOwn', 'glow', 'shadow'],
   lines: ['neighbors', 'hidePast', 'spacing', 'dim', 'blur', 'grow', 'dots', 'lineAnim', 'motion', 'lead'],
-  back: ['bgStyle', 'bgGrad', 'bgOwn', 'bgOwn2', 'bgAngle', 'bgMove', 'bgSpeed', 'bgBlur', 'bgBrightness', 'bgColors', 'bgZoom', 'bgVignette', 'bgSafe'],
+  back: [...BACK],
   control: ['showButtons', 'showPlay', 'showSkip', 'showProgress', 'showTimes', 'showTextBtn', 'showModeBtn', 'showFullBtn', 'ctl', 'btnAlign', 'btnStyle', 'buttons', 'barHeight', 'barColor', 'timeLeft', 'hideAfter', 'keepButtons', 'keepProgress', 'keepMeta', 'keepTools'],
 };
 
@@ -67,6 +67,84 @@ export function openSettings(app: App): void {
   const which = () =>
     when((s) => s.split, note(`Зараз змінюєш ${turned.matches ? 'горизонтальне' : 'вертикальне'} положення. Поверни екран, щоб налаштувати друге.`));
 
+  // ---------- фон ----------
+
+  const calmly = () => matchMedia('(prefers-reduced-motion: reduce)').matches || settings.value.calm;
+
+  /** Дев'ять готових точок і своя: перетягування по мініатюрі екрана та два повзунки. */
+  const spot = (label: string, kx: 'pivotX' | 'coverX', ky: 'pivotY' | 'coverY') => {
+    const NAMES = [['Лівий верхній кут', 'Верхній край', 'Правий верхній кут'], ['Лівий край', 'Центр', 'Правий край'], ['Лівий нижній кут', 'Нижній край', 'Правий нижній кут']];
+    const handle = h('i', { class: 'spot-handle' });
+    const says = h('output', {});
+    const dots = NAMES.flatMap((row, y) => row.map((name, x) =>
+      h('button', { type: 'button', role: 'radio', 'aria-label': name, onclick: () => !dragged && put(x * 50, y * 50) }, h('i', {}))));
+    const pad = h('div', { class: 'spot-pad', role: 'radiogroup', 'aria-label': label, style: `--ratio:${innerWidth / innerHeight}` }, ...dots, handle);
+    const sx = num(kx, `${label}: X`, (v) => `${v} %`);
+    const sy = num(ky, `${label}: Y`, (v) => `${v} %`);
+    let dragged = false;
+    const paint = () => {
+      const [x, y] = [settings.value[kx], settings.value[ky]];
+      handle.style.left = `${x}%`;
+      handle.style.top = `${y}%`;
+      const at = x % 50 || y % 50 ? null : NAMES[y / 50][x / 50];
+      says.textContent = at ?? 'Своя точка';
+      dots.forEach((d, i) => d.setAttribute('aria-checked', String(at !== null && i === (y / 50) * 3 + x / 50)));
+    };
+    const put = (x: number, y: number) => {
+      const edge = (v: number) => Math.min(100, Math.max(0, Math.round(v)));
+      settings.set(kx, edge(x));
+      settings.set(ky, edge(y));
+      for (const [el, v] of [[sx, settings.value[kx]], [sy, settings.value[ky]]] as const) {
+        const input = el.querySelector('input')!;
+        input.value = String(v);
+        input.dispatchEvent(new Event('input'));
+      }
+    };
+    let from: [number, number] | null = null;
+    pad.addEventListener('pointerdown', (e) => {
+      from = [e.clientX, e.clientY];
+      dragged = false;
+    });
+    pad.addEventListener('pointermove', (e) => {
+      if (!from || (!dragged && Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 6)) return;
+      if (!dragged) pad.setPointerCapture(e.pointerId);
+      dragged = true;
+      const b = pad.getBoundingClientRect();
+      put(((e.clientX - b.left) / b.width) * 100, ((e.clientY - b.top) / b.height) * 100);
+    });
+    const drop = () => {
+      from = null;
+      setTimeout(() => (dragged = false));
+    };
+    pad.addEventListener('pointerup', drop);
+    pad.addEventListener('pointercancel', drop);
+    checks.push(paint);
+    paint();
+    return h('div', { class: 'spot' }, h('div', { class: 'field' }, h('span', {}, label), says), pad, sx, sy);
+  };
+
+  const backTile = (s: Style) => h('button', { type: 'button', class: 'back-tile', 'aria-pressed': String(settings.isBackNow(s.look)), onclick: () => settings.applyBack(s.look) }, soften(s.name));
+  const ownBack = (s: Style): HTMLElement => {
+    const del = iconButton('trash', `Видалити фон «${s.name}»`, () => {
+      if (!settings.removeBack(s.name)) return toast('Не вдалося зберегти на пристрої.');
+      toast(`Фон «${s.name}» видалено.`);
+      draw();
+    });
+    return h('div', { class: 'own-style' },
+      h('button', { type: 'button', class: 'field nav', 'aria-pressed': String(settings.isBackNow(s.look)), onclick: () => settings.applyBack(s.look) }, h('span', {}, soften(s.name))), del);
+  };
+  const backName = (): HTMLElement => {
+    const name = h('input', { type: 'text', placeholder: 'Назва фону', 'aria-label': 'Назва фону', maxlength: 40, autocomplete: 'off', enterkeyhint: 'done' });
+    const save = () => {
+      const n = settings.addBack(name.value);
+      if (!n) return toast('Не вдалося зберегти на пристрої. Можливо, закінчилося місце.');
+      toast(`Фон «${n}» збережено.`);
+      draw();
+    };
+    name.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
+    return h('div', { class: 'field line' }, name, action('Зберегти', save, 'small'));
+  };
+
   const pages: Record<Tab, () => (Node | string)[]> = {
     styles: () => stylesPage(),
     layout: () => {
@@ -86,7 +164,7 @@ export function openSettings(app: App): void {
         ),
         group('Вертикально й горизонтально',
           flag('split', 'Окремо для горизонтального'),
-          when((s) => s.split, flag('splitAll', 'Окремо також шрифт, кольори й тло')),
+          when((s) => s.split, flag('splitAll', 'Окремо також шрифт, кольори й фон')),
         ),
         when((s) => s.split, note(`Зараз змінюєш ${wide ? 'горизонтальне' : 'вертикальне'} положення. Поверни екран, щоб налаштувати друге.`)),
         group('Дотики',
@@ -162,22 +240,38 @@ export function openSettings(app: App): void {
       const own = (s: Settings) => s.bgStyle === 'own' || (s.bgStyle === 'grad' && s.bgGrad === 'own');
       const seen = (s: Settings) => s.bgStyle !== 'black';
       return [
-        group('',
-          choice('bgStyle', 'Вид тла', [['flow', 'Плями'], ['spin', 'Обкладинка'], ['grad', 'Градієнт'], ['color', 'Один колір'], ['own', 'Свій колір'], ['black', 'Чорне']]),
+        h('div', { class: 'tiles backs' }, ...BACKS.map(backTile)),
+        group('Мої фони', ...settings.backs.map(ownBack), backName()),
+        group('Вертикально й горизонтально',
+          when((s) => !(s.split && s.splitAll), flag('splitBg', 'Окремий фон для горизонтального')),
+          when((s) => s.splitBg || (s.split && s.splitAll), note(`Зараз змінюєш фон для ${turned.matches ? 'горизонтального' : 'вертикального'} положення. Поверни екран, щоб налаштувати другий.`)),
+        ),
+        group('Вид',
+          choice('bgStyle', 'Вид фону', [['spin', 'Обкладинка'], ['flow', 'Плями'], ['grad', 'Градієнт'], ['color', 'Один колір'], ['own', 'Свій колір'], ['black', 'Чорний']]),
           when((s) => s.bgStyle === 'grad', choice('bgGrad', 'Кольори градієнта', [['cover', 'З обкладинки'], ['own', 'Свої']])),
           when(own, color('bgOwn', 'Перший колір')),
           when((s) => s.bgStyle === 'grad' && s.bgGrad === 'own', color('bgOwn2', 'Другий колір')),
           when((s) => s.bgStyle === 'grad', num('bgAngle', 'Напрямок', (v) => `${v}°`)),
-          when(live, flag('bgMove', 'Обертання')),
-          when((s) => live(s) && s.bgMove, num('bgSpeed', 'Швидкість обертання', (v) => (v ? percent(v) : 'Стоїть'))),
-          when(live, num('bgBlur', 'Розмиття')),
-          when(live, num('bgZoom', 'Масштаб')),
         ),
+        when(live, group('Обертання',
+          flag('bgMove', 'Обертання'),
+          when((s) => s.bgMove, num('bgSpeed', 'Швидкість обертання', (v) => (v ? percent(v) : 'Стоїть'))),
+          when((s) => s.bgMove, choice('bgDir', 'Напрямок обертання', [['cw', 'За годинником'], ['ccw', 'Проти']])),
+          calmly() ? note('Обертання зараз вимкнено, бо ввімкнено «Зменшення руху» в iPhone або «Менше руху» на вкладці «Екран».') : null,
+          when((s) => s.bgMove, spot('Центр обертання', 'pivotX', 'pivotY')),
+        )),
+        when(live, group('Обкладинка на фоні',
+          spot('Розташування обкладинки', 'coverX', 'coverY'),
+          num('bgZoom', 'Масштаб'),
+          num('bgBlur', 'Розмиття'),
+          note('Обкладинка сама збільшується рівно настільки, щоб за будь-якого кута закривати весь екран.'),
+        )),
         when(seen, group('Світло й колір',
           num('bgBrightness', 'Яскравість'),
           num('bgColors', 'Насиченість'),
+          num('bgDim', 'Затемнення'),
           num('bgVignette', 'Затемнення країв'),
-          flag('bgSafe', 'Притишувати світле тло'),
+          flag('bgSafe', 'Притишувати світлий фон'),
         )),
         when(seen, note('Притишування тримає текст читабельним на білих обкладинках. Вимкни, якщо вибрав темний текст.')),
       ];

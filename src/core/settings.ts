@@ -19,6 +19,8 @@ export const CHOICES = {
   lineAnim: ['spring', 'smooth', 'fade', 'none'],
   bgStyle: ['flow', 'spin', 'grad', 'color', 'own', 'black'],
   bgGrad: ['cover', 'own'],
+  /** За чи проти годинникової стрілки. */
+  bgDir: ['cw', 'ccw'],
   /** Де кнопки й смужка часу. */
   ctl: ['bottom', 'top'],
   btnStyle: ['plain', 'glass', 'solid', 'line'],
@@ -59,6 +61,12 @@ export const RANGES = {
   bgZoom: [0.4, 2.5, 0.1],
   bgVignette: [0, 2, 0.1],
   bgAngle: [0, 345, 15],
+  bgDim: [0, 0.9, 0.05],
+  /** Центр обертання й місце обкладинки, у відсотках екрана: 0;0 — лівий верхній кут. */
+  pivotX: [0, 100, 1],
+  pivotY: [0, 100, 1],
+  coverX: [0, 100, 1],
+  coverY: [0, 100, 1],
   barHeight: [2, 16, 1],
   buttons: [0.8, 1.3, 0.05],
   glass: [0, 1, 0.05],
@@ -102,6 +110,8 @@ interface Flags {
   split: boolean;
   /** Окремі не лише розташування й кнопки, а й шрифт, кольори, рядки та тло. */
   splitAll: boolean;
+  /** Окремий для горизонтального лише фон. */
+  splitBg: boolean;
 }
 interface Colors {
   colorOwn: string;
@@ -113,7 +123,7 @@ export type Settings = Choices & Numbers & Flags & Colors;
 export type Key = keyof Settings;
 
 /** Стосується пристрою та звичок, а не вигляду: у пресети не входить ніколи. */
-const DEVICE = ['latency', 'calm', 'solid', 'awake', 'swipe', 'tapSeek', 'split', 'splitAll', 'lead'] as const satisfies readonly Key[];
+const DEVICE = ['latency', 'calm', 'solid', 'awake', 'swipe', 'tapSeek', 'split', 'splitAll', 'splitBg', 'lead'] as const satisfies readonly Key[];
 /** У власні пресети входить, але готовий пресет без цих ключів їх не чіпає. */
 const HABIT = ['hideAfter', 'keepButtons', 'keepProgress', 'keepMeta', 'keepTools', 'timeLeft', 'buttons'] as const satisfies readonly Key[];
 /** Те, що може відрізнятися для вертикального й горизонтального положення. */
@@ -121,6 +131,11 @@ export const PLACE = [
   'mode', 'side', 'stack', 'shape', 'coverSize', 'coverRound', 'coverShadow', 'metaSize', 'metaAlign', 'btnAlign', 'vAlign', 'showCover', 'showMeta', 'showAlbum', 'showButtons', 'showProgress',
   'showPlay', 'showSkip', 'showTimes', 'showTextBtn', 'showModeBtn', 'showFullBtn', 'ctl', 'btnStyle', 'buttons', 'barHeight', 'hideAfter', 'keepButtons', 'keepProgress', 'keepMeta', 'keepTools',
   'margins', 'textWidth', 'textPlace', 'anchor', 'align', 'size', 'weight', 'spacing', 'lineHeight', 'neighbors',
+] as const satisfies readonly Key[];
+
+/** Усе, що стосується фону. */
+export const BACK = [
+  'bgStyle', 'bgGrad', 'bgOwn', 'bgOwn2', 'bgAngle', 'bgMove', 'bgSpeed', 'bgDir', 'pivotX', 'pivotY', 'coverX', 'coverY', 'bgBlur', 'bgBrightness', 'bgColors', 'bgZoom', 'bgVignette', 'bgDim', 'bgSafe',
 ] as const satisfies readonly Key[];
 
 export function defaults(): Settings {
@@ -133,9 +148,9 @@ export function defaults(): Settings {
     margins: 1, textWidth: 1, textPlace: 'auto', anchor: 0.42,
     align: 'left', font: 'system', size: 1, weight: 700, spacing: 1, lineHeight: 1.15, tracking: -0.02, caps: false,
     color: 'white', colorOwn: '#ffd9a0', restColor: 'same', restOwn: '#9fb4c0', neighbors: 5, hidePast: false, dim: 0.45, blur: 1, grow: 0.05, glow: 1, shadow: 0, dots: true, motion: 1, lineAnim: 'spring', lead: 150,
-    bgStyle: 'flow', bgOwn: '#1d3b4a', bgOwn2: '#7a3b5e', bgGrad: 'cover', bgAngle: 150, bgMove: true, bgSafe: true, bgSpeed: 1, bgBlur: 0.6, bgBrightness: 0.6, bgColors: 1, bgZoom: 1, bgVignette: 1,
+    bgStyle: 'spin', bgOwn: '#1d3b4a', bgOwn2: '#7a3b5e', bgGrad: 'cover', bgAngle: 150, bgMove: true, bgSafe: true, bgSpeed: 1, bgBlur: 0.6, bgBrightness: 0.6, bgColors: 1, bgZoom: 1, bgVignette: 1, bgDir: 'cw', bgDim: 0, pivotX: 50, pivotY: 50, coverX: 50, coverY: 50,
     buttons: 1, glass: 0.4, hideAfter: 4, keepButtons: false, keepProgress: false, keepMeta: false, keepTools: false, swipe: 'mode', tapSeek: true, timeLeft: false, awake: true,
-    latency: 0, calm: false, solid: false, split: false, splitAll: false,
+    latency: 0, calm: false, solid: false, split: false, splitAll: false, splitBg: false,
   };
 }
 
@@ -162,6 +177,7 @@ const has = (list: readonly Key[]) => (k: Key) => list.includes(k);
 const device = has(DEVICE);
 const habit = has(HABIT);
 const placed = has(PLACE);
+const backdrop = has(BACK);
 /** Усе, що можна покласти в пресет. */
 const visual = (k: Key) => !device(k);
 
@@ -184,7 +200,20 @@ export const PRESETS: Style[] = [
   { name: 'Галерея', look: { mode: 'cover', stack: true, coverSize: 1.2, coverRound: 0.3, coverShadow: 1.8, metaAlign: 'center', align: 'center', size: 0.85, neighbors: 1, lineAnim: 'fade', ctl: 'bottom', btnStyle: 'glass', bgBrightness: 0.5 } },
 ];
 
+/** Готові фони: міняють лише фон, решта вигляду лишається. */
+export const BACKS: Style[] = [
+  { name: 'Рівно по центру', look: {} },
+  { name: 'Спокій', look: { bgSpeed: 0.4, bgBlur: 0.9, bgBrightness: 0.5, bgDim: 0.1 } },
+  { name: 'Виразна', look: { bgBlur: 0.15, bgBrightness: 0.55, bgSpeed: 0.6, bgZoom: 0.7 } },
+  { name: 'З кута', look: { pivotX: 0, pivotY: 100, coverX: 100, coverY: 0, bgSpeed: 0.7 } },
+  { name: 'Орбіта', look: { coverX: 50, coverY: 0, bgSpeed: 1.2, bgZoom: 0.4, bgDir: 'ccw' } },
+  { name: 'Плями', look: { bgStyle: 'flow' } },
+  { name: 'Сутінки', look: { bgDim: 0.5, bgColors: 0.7, bgSpeed: 0.5 } },
+  { name: 'Нерухома', look: { bgMove: false, bgBlur: 0.45 } },
+];
+
 const KEY = 'spivnyk.settings';
+const OWN_BACKS = 'spivnyk.backs';
 const WIDE = 'spivnyk.settings.wide';
 const STYLES = 'spivnyk.styles';
 const MAX_STYLES = 60;
@@ -202,6 +231,8 @@ export class SettingsStore {
   /** Те, що діє зараз, з урахуванням положення екрана. */
   value: Settings;
   styles: Style[];
+  /** Власні фони. */
+  backs: Style[];
   /** Налаштування до застосування пресета чи скидання, щоб можна було повернутися. */
   undo: { base: Settings; wide: Partial<Settings> } | null = null;
   private base: Settings;
@@ -214,8 +245,10 @@ export class SettingsStore {
     this.wide = pick(clean(read(WIDE)), visual);
     const saved = read(STYLES);
     this.styles = (Array.isArray(saved) ? saved : []).map(toStyle).filter((x) => x !== null).slice(0, MAX_STYLES);
+    const backs = read(OWN_BACKS);
+    this.backs = (Array.isArray(backs) ? backs : []).map(toStyle).filter((x) => x !== null).slice(0, MAX_STYLES);
     this.value = this.merge();
-    this.landscape?.addEventListener('change', () => this.base.split && this.refresh(null));
+    this.landscape?.addEventListener('change', () => (this.base.split || this.base.splitBg) && this.refresh(null));
   }
 
   get isWide(): boolean {
@@ -224,19 +257,21 @@ export class SettingsStore {
 
   /** Чи зберігається цей ключ окремо для горизонтального положення. */
   private apart(k: Key): boolean {
-    return this.base.splitAll ? visual(k) : placed(k);
+    const { split, splitAll, splitBg } = this.base;
+    return (split && (splitAll ? visual(k) : placed(k))) || (splitBg && backdrop(k));
   }
   private get inWide(): boolean {
-    return this.base.split && this.isWide;
+    return this.isWide;
   }
 
   set<K extends Key>(key: K, v: Settings[K]): void {
     if (this.value[key] === v) return;
-    if (key === 'split' || key === 'splitAll') this.resplit(key, v as boolean);
+    const scope = key === 'split' || key === 'splitAll' || key === 'splitBg';
+    if (scope) this.resplit(key, v as boolean);
     else if (this.inWide && this.apart(key)) this.wide[key] = v;
     else this.base[key] = v;
     this.save();
-    this.refresh(key === 'split' || key === 'splitAll' ? null : key);
+    this.refresh(scope ? null : key);
   }
 
   /** Пресет міняє лише вигляд; усе, чого в ньому нема, стає типовим, а звички лишаються. */
@@ -245,9 +280,12 @@ export class SettingsStore {
     const next = full(look, this.value.mode);
     if (wide) {
       const w = pick(clean(wide), visual);
-      Object.assign(this.base, next, { split: true, splitAll: Object.keys(w).some((k) => !placed(k as Key)) });
+      const keys = Object.keys(w) as Key[];
+      const all = keys.some((k) => !placed(k) && !backdrop(k));
+      Object.assign(this.base, next, { split: keys.some(placed), splitAll: all, splitBg: !all && keys.some(backdrop) });
       this.wide = pick({ ...next, ...w }, (k) => this.apart(k));
     } else if (this.inWide) {
+      // Пресет без горизонтального вигляду міняє лише те положення, яке зараз на екрані.
       Object.assign(this.base, pick(next, (k) => !this.apart(k)));
       this.wide = { ...this.wide, ...pick(next, (k) => this.apart(k)) };
     } else Object.assign(this.base, next);
@@ -282,7 +320,7 @@ export class SettingsStore {
   /** Теперішній вигляд, готовий до збереження. */
   look(): Omit<Style, 'name'> {
     const look = pick(this.base, visual);
-    return this.base.split ? { look, wide: pick(this.wide, (k) => this.apart(k)) } : { look };
+    return this.base.split || this.base.splitBg ? { look, wide: pick(this.wide, (k) => this.apart(k)) } : { look };
   }
 
   /** Чи саме так зараз виглядає екран. */
@@ -327,6 +365,41 @@ export class SettingsStore {
     return this.keep(this.styles.filter((s) => s.name !== name));
   }
 
+  /** Міняє лише фон. */
+  applyBack(look: Partial<Settings>): void {
+    this.remember();
+    const next = { ...pick(defaults(), backdrop), ...pick(clean(look), backdrop) };
+    Object.assign(this.base, pick(next, (k) => !(this.inWide && this.apart(k))));
+    Object.assign(this.wide, pick(next, (k) => this.inWide && this.apart(k)));
+    this.save();
+    this.refresh(null);
+  }
+
+  isBackNow(look: Partial<Settings>): boolean {
+    const want = { ...pick(defaults(), backdrop), ...pick(clean(look), backdrop) };
+    return BACK.every((k) => want[k] === this.value[k]);
+  }
+
+  /** Зберігає теперішній фон; повертає назву або null. */
+  addBack(name: string): string | null {
+    if (this.backs.length >= MAX_STYLES) return null;
+    const base = tidy(name) || 'Мій фон';
+    const taken = (n: string) => [...BACKS, ...this.backs].some((s) => s.name.toLocaleLowerCase('uk') === n.toLocaleLowerCase('uk'));
+    let n = base;
+    for (let i = 2; taken(n); i++) n = `${base.slice(0, 36)} ${i}`;
+    return this.keepBacks([...this.backs, { name: n, look: pick(this.value, backdrop) }]) ? n : null;
+  }
+
+  removeBack(name: string): boolean {
+    return this.keepBacks(this.backs.filter((s) => s.name !== name));
+  }
+
+  private keepBacks(backs: Style[]): boolean {
+    if (!this.store(OWN_BACKS, backs)) return false;
+    this.backs = backs;
+    return true;
+  }
+
   private keep(styles: Style[]): boolean {
     if (!this.store(STYLES, styles)) return false;
     this.styles = styles;
@@ -343,21 +416,20 @@ export class SettingsStore {
     this.undo = { base: { ...this.base }, wide: { ...this.wide } };
   }
 
-  private resplit(key: 'split' | 'splitAll', on: boolean): void {
-    const before = (k: Key) => this.apart(k);
-    if (key === 'split') {
-      // Вмикаємо: обидва положення починають з однакового. Вимикаємо: лишається те, що на екрані.
-      if (on) this.wide = pick(this.base, before);
-      else {
-        Object.assign(this.base, pick(this.value, before));
-        this.wide = {};
-      }
-    } else if (on) this.wide = { ...pick(this.base, visual), ...pick(this.wide, placed) };
-    else {
-      Object.assign(this.base, pick(this.value, (k) => visual(k) && !placed(k)));
-      this.wide = pick(this.wide, placed);
-    }
+  private resplit(key: 'split' | 'splitAll' | 'splitBg', on: boolean): void {
+    const keys = Object.keys(defaults()) as Key[];
+    const before = new Set(keys.filter((k) => this.apart(k)));
+    const shown = { ...this.value };
     this.base[key] = on;
+    for (const k of keys) {
+      const now = this.apart(k);
+      // Стало окремим: обидва положення починають з однакового. Стало спільним: лишається те, що на екрані.
+      if (now && !before.has(k)) Object.assign(this.wide, { [k]: this.base[k] });
+      if (!now && before.has(k)) {
+        Object.assign(this.base, { [k]: shown[k] });
+        delete this.wide[k];
+      }
+    }
   }
 
   private merge(): Settings {
@@ -431,7 +503,7 @@ const MARK = 'spivnyk1:';
 
 export function encodeStyle(s: Style): string {
   const std = defaults();
-  const look = Object.fromEntries(Object.entries(s.look).filter(([k, v]) => k === 'mode' || habit(k as Key) || std[k as Key] !== v));
+  const look = Object.fromEntries(Object.entries(s.look).filter(([k, v]) => k === 'mode' || k === 'bgStyle' || habit(k as Key) || std[k as Key] !== v));
   const bytes = new TextEncoder().encode(JSON.stringify({ name: s.name, look, wide: s.wide }));
   return MARK + btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 }
@@ -441,8 +513,9 @@ export function decodeStyle(code: string): Style | null {
   if (!body.startsWith(MARK)) return null;
   try {
     const bytes = Uint8Array.from(atob(body.slice(MARK.length).replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
-    const raw = JSON.parse(new TextDecoder().decode(bytes)) as { name?: unknown; look?: unknown };
-    return toStyle({ ...raw, name: String(raw.name || 'Стиль') });
+    const raw = JSON.parse(new TextDecoder().decode(bytes)) as { name?: unknown; look?: object };
+    // У старих кодах типового фону не записано, а типовими тоді були «Плями».
+    return toStyle({ ...raw, look: raw.look && { bgStyle: 'flow', ...raw.look }, name: String(raw.name || 'Стиль') });
   } catch {
     return null;
   }

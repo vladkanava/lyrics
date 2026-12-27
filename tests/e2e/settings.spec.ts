@@ -7,6 +7,7 @@ const slide = (label: string, v: number): Set => (p) => p.getByRole('slider', { 
 const flip = (label: string): Set => (p) => p.getByRole('switch', { name: label, exact: true }).click();
 const pick = (group: string, label: string): Set => (p) => p.getByRole('radiogroup', { name: group, exact: true }).getByRole('radio', { name: label, exact: true }).click();
 const paint = (label: string, v: string): Set => (p) => p.getByLabel(label, { exact: true }).fill(v);
+const spot = (group: string, name: string): Set => (p) => p.getByRole('radiogroup', { name: group, exact: true }).getByRole('radio', { name, exact: true }).click();
 const both = (...s: Set[]): Set => async (p) => { for (const x of s) await x(p); };
 
 type Probe = (p: Page) => Promise<string>;
@@ -132,25 +133,27 @@ test('велика обкладинка над назвою (вертикаль�
 });
 
 const BACK: [string, object, Set][] = [
-  ['обкладинка', {}, pick('Вид тла', 'Обкладинка')],
-  ['градієнт з обкладинки', {}, pick('Вид тла', 'Градієнт')],
-  ['один колір', {}, pick('Вид тла', 'Один колір')],
+  ['обкладинка', { bgStyle: 'flow' }, pick('Вид фону', 'Обкладинка')],
+  ['градієнт з обкладинки', {}, pick('Вид фону', 'Градієнт')],
+  ['один колір', {}, pick('Вид фону', 'Один колір')],
   ['свій колір', { bgStyle: 'own' }, paint('Перший колір', '#ffee00')],
-  ['чорне', {}, pick('Вид тла', 'Чорне')],
+  ['чорне', {}, pick('Вид фону', 'Чорний')],
   ['свої кольори градієнта', { bgStyle: 'grad', bgGrad: 'own' }, both(paint('Перший колір', '#00ff66'), paint('Другий колір', '#ff0033'))],
   ['напрямок градієнта', { bgStyle: 'grad', bgGrad: 'own' }, slide('Напрямок', 0)],
   ['розмиття', { bgBlur: 1 }, slide('Розмиття', 0)],
   ['масштаб', {}, slide('Масштаб', 2.5)],
+  ['затемнення', {}, slide('Затемнення', 0.9)],
+  ['розташування обкладинки', {}, spot('Розташування обкладинки', 'Лівий верхній кут')],
   ['яскравість', {}, slide('Яскравість', 0.1)],
   ['насиченість', {}, slide('Насиченість', 0)],
   ['затемнення країв', {}, slide('Затемнення країв', 2)],
-  ['притишування світлого', { bgStyle: 'own', bgOwn: '#ffffff', bgBrightness: 1 }, flip('Притишувати світле тло')],
+  ['притишування світлого', { bgStyle: 'own', bgOwn: '#ffffff', bgBrightness: 1 }, flip('Притишувати світлий фон')],
 ];
 for (const [name, start, set] of BACK) {
   test(`Тло: ${name}`, async ({ page, browserName }) => {
     test.skip(browserName === 'webkit', 'WebKit від Playwright на сервері не малює WebGL; у WebKit тло перевіряє tests/webkit');
     await still(page, { ...T, bgMove: false, ...start });
-    await tab(page, 'Тло');
+    await tab(page, 'Фон');
     await page.waitForTimeout(2200); // тло ще переходить від попередніх кольорів
     const before = await backdrop(page);
     expect(apart(before, await backdrop(page)), 'без змін тло має стояти').toBeLessThan(3);
@@ -163,17 +166,17 @@ for (const [name, start, set] of BACK) {
 test('Тло: обертання й швидкість', async ({ page, browserName }) => {
   test.skip(browserName === 'webkit', 'WebKit від Playwright на сервері не малює WebGL; у WebKit тло перевіряє tests/webkit');
   await still(page, { ...T, bgSpeed: 4, bgStyle: 'spin', bgBlur: 0.1 });
-  await tab(page, 'Тло');
+  await tab(page, 'Фон');
   await page.waitForTimeout(2200);
   const moved = async () => { const a = await backdrop(page); await page.waitForTimeout(1200); return apart(a, await backdrop(page)); };
   expect(await moved()).toBeGreaterThan(5);
   await flip('Обертання')(page);
   await expect(page.getByRole('slider', { name: 'Швидкість обертання' })).toBeHidden();
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(3000); // обкладинка м'яко стає рівно
   expect(await moved()).toBeLessThan(3);
   await flip('Обертання')(page);
   await slide('Швидкість обертання', 0)(page);
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(3000); // обкладинка м'яко стає рівно
   expect(await moved()).toBeLessThan(3);
 });
 
@@ -332,7 +335,7 @@ test('окремо для горизонтального: розташуванн
   const { api } = await still(page, T);
   await tab(page, 'Екран');
   await flip('Окремо для горизонтального')(page);
-  await flip('Окремо також шрифт, кольори й тло')(page);
+  await flip('Окремо також шрифт, кольори й фон')(page);
   await page.setViewportSize({ width: 852, height: 393 });
   await tab(page, 'Текст');
   await slide('Розмір', 0.7)(page);

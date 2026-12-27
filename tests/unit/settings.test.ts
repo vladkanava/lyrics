@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { clean, decodeStyle, defaults, encodeStyle, PRESETS, RANGES, SettingsStore, stylesFromFile, stylesToFile } from '../../src/core/settings';
+import { BACK, BACKS, clean, decodeStyle, defaults, encodeStyle, PRESETS, RANGES, SettingsStore, stylesFromFile, stylesToFile } from '../../src/core/settings';
 
 beforeEach(() => {
   const kept = new Map<string, string>();
@@ -73,5 +73,78 @@ describe('налаштування', () => {
     expect(s.styles.map((x) => x.name)).toEqual(['Кіно 2', 'кіно 3', 'Мій пресет']);
     expect(s.renameStyle('Кіно 2', 'Мій пресет')).toBe('Мій пресет 2');
     expect(s.duplicateStyle('кіно 3')).toBe('кіно 3 копія');
+  });
+});
+
+describe('фон', () => {
+  const turn = (wide: boolean) => vi.stubGlobal('matchMedia', () => ({ matches: wide, addEventListener() {} }));
+
+  it('типово обкладинка обертається навколо центру, а збережені «Плями» лишаються', () => {
+    expect(defaults()).toMatchObject({ bgStyle: 'spin', pivotX: 50, pivotY: 50, coverX: 50, coverY: 50 });
+    localStorage.setItem('spivnyk.settings', JSON.stringify({ bgStyle: 'flow', bgSpeed: 2, size: 1.4 }));
+    expect(new SettingsStore().value).toMatchObject({ bgStyle: 'flow', bgSpeed: 2, size: 1.4, pivotX: 50 });
+  });
+
+  it('старий код стилю без виду фону лишається «Плямами»', () => {
+    const old = `spivnyk1:${btoa(JSON.stringify({ name: 'Old', look: { mode: 'text', size: 1.2 } })).replace(/=+$/, '')}`;
+    expect(decodeStyle(old)?.look.bgStyle).toBe('flow');
+    for (const bgStyle of ['spin', 'flow'] as const) expect(decodeStyle(encodeStyle({ name: 'x', look: { bgStyle } }))?.look.bgStyle).toBe(bgStyle);
+  });
+
+  it('окремий фон для горизонтального не чіпає вертикального й решти', () => {
+    turn(true);
+    const s = new SettingsStore();
+    s.set('bgSpeed', 2);
+    s.set('splitBg', true);
+    expect(s.value.bgSpeed).toBe(2);
+    s.set('pivotX', 0);
+    s.set('size', 1.5);
+    expect(new SettingsStore().value).toMatchObject({ pivotX: 0, size: 1.5, bgSpeed: 2 });
+    turn(false);
+    expect(new SettingsStore().value).toMatchObject({ pivotX: 50, size: 1.5, bgSpeed: 2 });
+    turn(true);
+    const b = new SettingsStore();
+    b.set('splitBg', false);
+    expect(b.value.pivotX).toBe(0);
+    turn(false);
+    expect(new SettingsStore().value.pivotX).toBe(0);
+  });
+
+  it('вимкнення одного поділу не губить другого', () => {
+    turn(true);
+    const s = new SettingsStore();
+    s.set('split', true);
+    s.set('splitBg', true);
+    s.set('mode', 'cover');
+    s.set('bgSpeed', 3);
+    s.set('split', false);
+    turn(false);
+    expect(new SettingsStore().value).toMatchObject({ mode: 'cover', bgSpeed: 1 });
+    turn(true);
+    expect(new SettingsStore().value.bgSpeed).toBe(3);
+  });
+
+  it('готовий фон міняє лише фон; власний зберігається, видаляється й скасовується', () => {
+    turn(false);
+    const s = new SettingsStore();
+    s.set('size', 1.6);
+    s.applyBack(BACKS[3].look);
+    expect(s.value).toMatchObject({ size: 1.6, pivotX: 0, pivotY: 100 });
+    expect(s.isBackNow(BACKS[3].look)).toBe(true);
+    expect(s.addBack('З кута')).toBe('З кута 2');
+    s.back();
+    expect(s.value.pivotX).toBe(50);
+    const again = new SettingsStore();
+    expect(again.backs.map((b) => b.name)).toEqual(['З кута 2']);
+    again.applyBack(again.backs[0].look);
+    expect(again.value.pivotX).toBe(0);
+    again.reset(BACK);
+    expect(again.value).toMatchObject({ pivotX: 50, size: 1.6 });
+    expect(again.removeBack('З кута 2')).toBe(true);
+    expect(new SettingsStore().backs).toEqual([]);
+  });
+
+  it('готові фони проходять перевірку', () => {
+    for (const b of BACKS) expect(clean(b.look)).toEqual(b.look);
   });
 });
