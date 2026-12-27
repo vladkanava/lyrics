@@ -28,6 +28,7 @@ targets:
       path: Resources/Info.plist
       properties:
         CFBundleDisplayName: Співник
+        CFBundleName: Співник
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSRequiresIPhoneOS: true

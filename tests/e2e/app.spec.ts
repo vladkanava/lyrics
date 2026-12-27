@@ -23,7 +23,8 @@ test.describe('Spotify', () => {
   test('рядки йдуть за часом, перемотка, пауза і зміна пісні', async ({ page, browserName }) => {
     const { api, errors } = await open(page, { position: 18.5 });
     await expect(line(page)).toHaveText('Ми малюємо море на стінах', { timeout: 8000 });
-    await expect(line(page)).toHaveText('І воно починає шуміти', { timeout: 6000 });
+    // Чекаємо в самій сторінці, щокадру: опитування ззовні додає до часу свої паузи.
+    await page.waitForFunction(() => document.querySelector('.row.on')?.textContent === 'І воно починає шуміти', null, { timeout: 6000, polling: 'raf' });
     // Рядок змінився там, де мав: 24-та секунда. WebKit у CI малює програмно, по кілька кадрів за секунду.
     expect(Math.abs(api.state.now() - 24)).toBeLessThan(browserName === 'webkit' ? 1.2 : 0.35);
 

@@ -1,0 +1,66 @@
+# Підписана збірка для TestFlight. Запускається лише руками; у TestFlight шле тільки з upload = так.
+# Секрети додає власник репозиторію: APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (docs/TESTFLIGHT.md).
+name: TestFlight
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Завантажити збірку в App Store Connect
+        type: choice
+        options: ['ні', 'так']
+        default: 'ні'
+
+permissions:
+  contents: read
+
+concurrency: testflight
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - name: Чи є всі секрети
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          for v in TEAM KEY ISSUER P8; do [ -n "${!v}" ] || { echo "::error::Бракує секрету $v. Дивись docs/TESTFLIGHT.md"; exit 1; }; done
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npm test && npm run build:ios
+        env:
+          # Не секрет: Client ID видно в адресі входу. Можна не задавати, тоді його вводять у застосунку.
+          VITE_SPOTIFY_CLIENT_ID: ${{ vars.SPOTIFY_CLIENT_ID }}
+      - run: brew install xcodegen && cd ios && xcodegen
+      - name: Збірка й підпис
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          P8: ${{ secrets.ASC_KEY_P8 }}
+          DESTINATION: ${{ inputs.upload == 'так' && 'upload' || 'export' }}
+        run: |
+          set -euo pipefail
+          key="$RUNNER_TEMP/key.p8"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$P8" > "$key"
+          auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$KEY" -authenticationKeyIssuerID "$ISSUER")
+          xcodebuild archive -quiet -project ios/Spivnyk.xcodeproj -scheme Spivnyk -destination 'generic/platform=iOS' \
+            -archivePath Spivnyk.xcarchive DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" "${auth[@]}"
+          ios/scripts/check-release.sh Spivnyk.xcarchive
+          cat > export.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>$DESTINATION</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>testFlightInternalTestingOnly</key><true/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath Spivnyk.xcarchive -exportPath export -exportOptionsPlist export.plist "${auth[@]}"

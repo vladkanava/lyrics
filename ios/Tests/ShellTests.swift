@@ -39,7 +39,7 @@ final class ShellTests: XCTestCase {
     func testEverythingThePageNeedsWorksInsideTheShell() async throws {
         let got = try await js("""
         const key = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('x')).then(b => b.byteLength).catch(e => String(e));
-        const box = await caches.open('t').then(async c => { await c.put(location.origin + '/t', new Response('ok')); return (await (await c.match(location.origin + '/t')).text()); }).catch(e => String(e));
+        const box = await caches.open('t').then(async c => { await c.put('https://spivnyk.invalid/t', new Response('ok')); return (await (await c.match('https://spivnyk.invalid/t')).text()); }).catch(e => String(e));
         const gl = !!document.createElement('canvas').getContext('webgl');
         return { secure: isSecureContext, key, box, gl, base: indexedDB instanceof IDBFactory, origin: location.origin, locks: !!navigator.locks };
         """) as? [String: Any]

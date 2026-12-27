@@ -15,7 +15,8 @@ export const FONTS: Record<Font, string> = {
 export const hasRounded = /iPhone|iPad|Mac/.test(navigator.userAgent);
 
 const STORE = 'fonts';
-const PATH = new URL('./own-font', document.baseURI).href;
+// Сховище приймає лише адреси http(s), а в iOS-застосунку сторінка має власну схему. Адреса — просто ключ, запиту нема.
+const PATH = document.baseURI.startsWith('http') ? new URL('./own-font', document.baseURI).href : 'https://spivnyk.invalid/own-font';
 let face: FontFace | null = null;
 
 async function use(data: ArrayBuffer): Promise<void> {
